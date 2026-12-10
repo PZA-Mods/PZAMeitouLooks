@@ -60,13 +60,12 @@ public static class LookValues
     public static void OnChanged(ModSettingsGroup? group, LooksSettings s, string key)
     {
         if (t_applying) return;
+        // 0.7.6: the switch stays On while the window is open or waiting for Settings to close, so turning it on visibly works (0.7.0-0.7.5
+        // snapped it back Off at once: "won't let me enable the preset manager", user 2026-11-28); Off closes the window
         if (key == nameof(LooksSettings.OpenPresets))
         {
-            if (s.OpenPresets)
-            {
-                PresetsWindow.Open();
-                Run(() => Set(group, s, nameof(LooksSettings.OpenPresets), false));
-            }
+            if (s.OpenPresets) PresetsWindow.Open();
+            else PresetsWindow.Close();
             return;
         }
         if (key == nameof(LooksSettings.Combo)) { ApplyCombo(group, s); return; }
@@ -167,6 +166,7 @@ public static class LookValues
                     Set(group, s, nameof(s.OlGreen), o.Green);
                     Set(group, s, nameof(s.OlBlue), o.Blue);
                     Set(group, s, nameof(s.OlMaxDepth), o.MaxDepth);
+                    Set(group, s, nameof(s.OlThin), o.Thin);   // 0.7.6
                     Set(group, s, nameof(s.OlDebug), o.Debug);
                 });
                 break;
@@ -337,11 +337,12 @@ public static class LookValues
         s.Outline,
         F(s.OlDepth, 0.0005f, 0.05f, 0.003f),
         F(s.OlNormal, 0, 2, 0.8f),
-        Math.Clamp(s.OlThickness, 1, 4),
+        F(s.OlThickness, 0.5f, 4, 1),
         F(s.OlStrength, 0, 1, 0.8f),
         F(s.OlRed, 0, 1, 0), F(s.OlGreen, 0, 1, 0), F(s.OlBlue, 0, 1, 0),
         F(s.OlMaxDepth, 0.01f, 1, 0.5f),
-        s.OlDebug);
+        s.OlDebug,
+        F(s.OlThin, 0, 1, 0.4f));
 
     public static KuwaharaLook? Kuwahara(LooksSettings s) => s.Kuwahara == Looks.Off || !Kuwaharas.Names.Contains(s.Kuwahara) ? null : new(
         s.Kuwahara,

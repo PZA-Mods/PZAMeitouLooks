@@ -47,14 +47,59 @@ public static class PresetsWindow
         {
             Bind = Bind,
             Event = OnEvent,
-            OpenChanged = open => { if (open) Refresh(); },
+            OpenChanged = OnOpenChanged,
         };
         PzaUi.Add(Window);
     }
 
+    static DateTime s_openedAt;
+    static bool s_reopened;
+
+    /// <summary>0.7.6: the window opened: the switch says On. Closed: the switch goes back Off; but a close within half a second of opening
+    /// (the Escape that closed Settings reaching the window too) opens it once more.</summary>
+    static void OnOpenChanged(bool open)
+    {
+        if (open)
+        {
+            Refresh();
+            s_openedAt = DateTime.UtcNow;
+            SetSwitch(true);
+            return;
+        }
+        if (!s_reopened && DateTime.UtcNow - s_openedAt < TimeSpan.FromMilliseconds(500))
+        {
+            s_reopened = true;
+            Log.Line("presets: closed right after opening (the Escape that closed Settings?): opened once more");
+            Window?.Open();
+            return;
+        }
+        s_reopened = false;
+        SetSwitch(false);
+    }
+
+    /// <summary>The Settings page's switch follows the window, without reopening or closing it again.</summary>
+    static void SetSwitch(bool on)
+    {
+        if (PixelPass.Settings.OpenPresets == on) return;
+        LookValues.RunSuppressed(() =>
+        {
+            var setting = LooksApi.Group?.Settings.FirstOrDefault(x => x.Key == nameof(LooksSettings.OpenPresets));
+            if (setting is not null) setting.Set(on);
+            else PixelPass.Settings.OpenPresets = on;
+        });
+    }
+
+    public static void Close()
+    {
+        s_reopened = true;   // the player turned it off: no reopen
+        Window?.Close();
+    }
+
     public static void Open()
     {
+        s_reopened = false;
         Refresh();
+        Log.Line(Window is null ? "presets: asked to open, but the window was never set up" : "presets: opening the Presets manager");
         Window?.Open();
     }
 
@@ -94,9 +139,10 @@ public static class PresetsWindow
         b.Text["lbStatus"] = s_status;
         Window?.Paragraphs(b, "lstHelp",
             "SAVING PRESETS\nType a name in the top box and click Save. Every Post-FX effect and slider (Outline, Pixel Art, Tilt-Shift, Kuwahara, N64, Toon, Noir, Halftone, Screen) is saved to mods\\PZAPostFX\\presets\\<name>.json. Saving with an existing name overwrites it.\n\n"
-            + "LOADING & DELETING\nClick a preset in the list and press Load (or double-click it). All sliders in Settings > Mods update immediately and survive restarts. Note: Toon changes apply on the next game start.\n\n"
+            + "LOADING & DELETING\nClick a preset in the list and press Load (or double-click it). All sliders in Settings > Mods update immediately and survive restarts. Toon updates at once on Meitou 0.24.1 and newer; on older Meitou its changes apply at the next game start.\n\n"
             + "SHARING ON DISCORD\nClick 'Share code' to encode your current settings as a single-line PZAFX1:... code in the Share box (select & Ctrl+C). To try someone else's preset, paste their PZAFX1:... code into the Share box and click Import — it applies immediately and saves under its preset name.\n\n"
-            + "RECOMMENDED PRESETS\nThe [PZA] presets at the top of the list ship with the mod: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1 and 16-Bit Miniature. Load one to try it; save it under your own name to keep a changed copy. They cannot be overwritten or deleted. Anime and Comic Book use Toon, which applies at the next game start.\n\n"
+            + "POST-FX PRESETS AND MEITOU'S LOOK PRESETS\nMeitou 0.24.1's Graphics page has look presets of its own: they hold Meitou's picture settings (tone map, bloom, vignette and the rest). These Post-FX presets and PZAFX1 share codes hold Post-FX's effects and sliders, and the Meitou look list's pick. The two sit side by side: a Meitou look preset for Meitou's settings, a Post-FX preset for ours.\n\n"
+            + "RECOMMENDED PRESETS\nThe [PZA] presets at the top of the list ship with the mod: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1 and 16-Bit Miniature. Load one to try it; save it under your own name to keep a changed copy. They cannot be overwritten or deleted. Anime and Comic Book use Toon: live on Meitou 0.24.1 and newer, from the next game start on older Meitou.\n\n"
             + "MEITOU LOOK\nOn Meitou 0.24.1 and newer, the Meitou look list in Settings > Mods lays Meitou's own picture settings over yours while it is picked: Clean (no vignette, grain or depth of field, for stylised looks), Realistic, Cinematic and Film. Nothing is saved into Meitou's settings; Off gives your own back. Hyper Realistic and Cinematic rely on it, so on older Meitou they show only their Post-FX part.\n\n"
             + "LETTERBOX\nOn Meitou 0.24.1 and newer, PZA Letterbox drives Meitou's own Letterbox, so the bars are never drawn twice: a preset or Custom turns Meitou's Letterbox on at that shape (1.33 to 2.76), Off gives your own Meitou Letterbox setting back. Meitou's bars are crisp and solid, so Soft shows 2.39:1 bars and Edge softness / Strength are hidden. On older Meitou PZA draws the bars itself.\n\n"
             + "OPENING THIS WINDOW\nToggle 'Presets manager' in Settings > Mods > PZA's Post-FX, or open it from F10 > Mods. Esc closes it; F7 hides it with the HUD.");
@@ -162,7 +208,7 @@ public static class PresetsWindow
             PresetStore.Apply(rec, PixelPass.Settings, LooksApi.Group);
             MeitouLetterbox.Sync(PixelPass.Settings);
             s_status = $"Loaded '{name}': {RecommendedPresets.Blurb(name)}."
-                + (RecommendedPresets.HasToon(rec) ? " Its Toon applies at the next game start." : "")
+                + (RecommendedPresets.HasToon(rec) && !ToonLive.Active ? " Its Toon applies at the next game start (this Meitou has no live lighting hook)." : "")
                 + (!MeitouLetterbox.Active && PixelPass.Settings.MeitouLook != Looks.Off ? " Its Meitou look needs Meitou 0.24.1 or newer." : "");
             Log.Line($"presets: loaded recommended '{name}'");
             return;

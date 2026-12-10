@@ -34,6 +34,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $bin.FullName "PZALooks.Meitou.dll") $stage -Force
 Copy-Item (Join-Path $here "meitou.json") $stage -Force
+Copy-Item (Join-Path $here "toon.glsl") $stage -Force   # 0.7.6: Toon on Meitou 0.24.1+'s lighting hook
 
 # the data mod Meitou lists the folder by: an FCS mod file with no records, author PZA (same layout as PZA's other Meitou mods)
 function Write-FcsString([System.IO.BinaryWriter]$w, [string]$s) {

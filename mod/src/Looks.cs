@@ -120,11 +120,12 @@ public sealed record OutlineLook(
     string Name,
     float Depth,       // depth sensitivity: the inverse-depth jump (share of the centre's) that starts a line; a line is full at 1.5x
     float Normal,      // crease sensitivity: Roberts Cross sum of diagonal normal differences (0 = no crease lines, 0..2)
-    int Thickness,     // tap distance in depth pixels (1..4)
+    float Thickness,   // line width in 1080p pixels (0.5..4, quarter steps; 0.7.6: was whole taps 1..4)
     float Strength,    // mix toward the colour
     float Red, float Green, float Blue,
     float MaxDepth,    // share of the 5,000-unit reference distance (Ultra 0.5 = 2,500 units, faded smoothly over the outer 35%)
-    bool Debug = false);   // Red = depth edges, Green = normal/crease edges (Dust's DebugView)
+    bool Debug = false,   // Red = depth edges, Green = normal/crease edges (Dust's DebugView)
+    float Thin = 0.4f);   // 0.7.6: strength of lines on thin things (grass blades, twigs; 1 = as any line, 0 = none)
 
 public static class Outlines
 {
@@ -136,6 +137,9 @@ public static class Outlines
         new("PZA Outline - Soft", 0.003f, 0.8f, 1, 0.6f, 0f, 0f, 0f, 0.5f),
         new("PZA Outline - Tilt-Shift", 0.005f, 0.7f, 1, 0.75f, 0f, 0f, 0f, 0.5f),
         new("PZA Outline - Stylized", 0.01f, 1.0f, 1, 0.6f, 0f, 0f, 0f, 1.0f),
+        // 0.7.6 (user: "more granularity with the line thickness"): between and beyond the whole-pixel presets
+        new("PZA Outline - Fine", 0.003f, 0.8f, 0.75f, 0.8f, 0f, 0f, 0f, 0.5f),
+        new("PZA Outline - Bold", 0.003f, 0.7f, 1.5f, 0.9f, 0f, 0f, 0f, 0.4f),
     ];
 
     public static readonly string[] Names = [Looks.Off, .. All.Select(l => l.Name), Looks.Custom];

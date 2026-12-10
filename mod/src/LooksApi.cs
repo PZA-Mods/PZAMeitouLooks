@@ -70,7 +70,7 @@ public static class LooksApi
     /// Meitou's lighting shaders when they compile); <see cref="ToonRunning"/> is the one this game draws.</summary>
     public static string[] ToonNames => [.. Toons.Names];
     public static string Toon => PixelPass.Settings.Toon;
-    public static string ToonRunning => ToonPatch.Frozen?.Name ?? Looks.Off;
+    public static string ToonRunning => ToonLive.Active ? (LookValues.Toon(PixelPass.Settings)?.Name ?? Looks.Off) : ToonPatch.Frozen?.Name ?? Looks.Off;   // 0.7.6: live on the hook
     public static bool SetToon(string name) => Set(nameof(LooksSettings.Toon), name, Toons.Names);
 
     /// <summary>Version 5: Off, every Noir's name and Custom.</summary>
@@ -94,7 +94,7 @@ public static class LooksApi
     public static bool SetLetterbox(string name) => Set(nameof(LooksSettings.Letterbox), name, Letterboxes.Names);
 
     /// <summary>Version 5: Off, every Combo's name and Custom. A combo sets every effect list (Off turns them all off); a combo with a Toon
-    /// draws its Toon from the next start.</summary>
+    /// draws its Toon from the next start (0.7.6: at once on Meitou 0.24.1+, where Toon runs on Meitou's lighting hook).</summary>
     public static string[] ComboNames => [.. Combos.Names];
     public static string Combo => PixelPass.Settings.Combo;
     public static bool SetCombo(string name) => Set(nameof(LooksSettings.Combo), name, Combos.Names);

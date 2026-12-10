@@ -2,9 +2,17 @@
   // PZA's Post-FX for Meitou (author PZA, GPLv3 or later): PZA's Dust looks (pixel art, PS1, Soft 240, Tilt-Shift) as passes on Meitou's finished picture.
   // Schema: MeitouClient docs/modding.md "Discovery", docs/modding-dependencies.md "Manifest".
   "id": "pza.looks",
-  "version": "0.7.5",
+  "version": "0.7.7",
   "apiVersion": 2,
   "assemblies": ["PZALooks.Meitou.dll"],
   "entry": "PZA.Looks.Meitou.LooksMod",
+  // 0.7.6: PZA Toon on Meitou's lighting hooks (Meitou 0.24.1+, docs/modding.md "Lighting hooks"): live on / off and live values
+  // (ToonLive.cs sets them; these are PZA Toon - Default's). An older Meitou ignores the key and Toon uses the start-time rewrite.
+  "lighting": {
+    "file": "toon.glsl",
+    "params": { "strength": 1.0, "auto": 1.0, "lightref": 1.0, "shadow_edge": 0.45, "high_edge": 0.75, "soft": 0.008, "lv_shadow": 0.22,
+      "lv_mid": 0.5, "lv_lit": 0.75, "tint_r": 0.72, "tint_g": 0.6, "tint_b": 0.8, "tint_amount": 0.7, "rim": 0.35, "rim_r": 1.0,
+      "rim_g": 0.8, "rim_b": 0.55, "saturation": 1.15 }
+  },
   "gameVersion": ">=0.20.1"
 }

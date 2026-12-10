@@ -1,4 +1,6 @@
-# PZA's Post-FX for Meitou (beta 0.7.5)
+# PZA's Post-FX for Meitou (beta 0.7.7)
+
+**Version 0.7.7 (beta):** no Outline dashes across ground seen nearly edge-on. **0.7.6:** Outline line width in quarter pixels (0.5-4, scaled with the screen; Fine and Bold presets), anti-aliased Outline lines, lighter lines on grass and twigs, no lines on hairline cracks between terrain tiles, Toon switches live on Meitou 0.24.1 and newer (older Meitou keeps the restart). Checked on Meitou 0.20.1 to 0.27.0.
 
 Formerly **PZA's Looks**. Post-processing effects for Meitou's picture: one-pick **Combos**, **Film Noir**, comic **Halftone** dots, an old **CRT / VHS** screen, **Toon** cel lighting, a painted **Kuwahara** look, **N64**
 distance fog, an ink **Outline**, real **Tilt-Shift** miniature looks, a

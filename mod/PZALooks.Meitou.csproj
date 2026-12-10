@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.7.5</Version>
+    <Version>0.7.7</Version>
     
     <Authors>PZA</Authors>
     <Company>PZA</Company>
@@ -59,6 +59,7 @@
     <Compile Remove="tools\**;out\**" />
     <None Remove="tools\**;out\**" />
     <None Include="meitou.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="toon.glsl" CopyToOutputDirectory="PreserveNewest" />
     <!-- PZA's Meitou UI (0.3.1+), compiled in from source like PZA's other Meitou mods: here only for PzaSettings.Keep (settings changed by the mod,
          e.g. PZA's Camera's Tilt-Shift buttons through LooksApi, survive a restart). No window is installed. -->
     <Compile Include="..\..\PZAMeitouUi\src\*.cs" Link="PzaMeitouUi\%(Filename)%(Extension)" />

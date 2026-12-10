@@ -123,7 +123,7 @@ public sealed class LooksSettings
     // ---- Outline (0.4.0 / 0.7.0) -----------------------------------------------------------------------------------------------------------
     /// <summary>0.4.0 / 0.7.0: PZA Outline, first in the chain (on the scene as Meitou draws it, before Tilt-Shift, Fisheye and the look). Off = none.</summary>
     [Setting(Strings.En.OutlineLabel, Hint = Strings.En.OutlineHint, Options = ["Off", "PZA Outline", "PZA Outline - Ink", "PZA Outline - Soft",
-        "PZA Outline - Tilt-Shift", "PZA Outline - Stylized", "Custom"])]
+        "PZA Outline - Tilt-Shift", "PZA Outline - Stylized", "PZA Outline - Fine", "PZA Outline - Bold", "Custom"])]
     public string Outline { get; set; } = "Off";
 
     public bool OutlineOn => Outline != Looks.Off;
@@ -134,8 +134,13 @@ public sealed class LooksSettings
     [Setting(Strings.En.OlNormal, Hint = Strings.En.OlNormalHint, Min = 0, Max = 2, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
     public float OlNormal { get; set; } = 0.8f;
 
-    [Setting(Strings.En.OlThickness, Hint = Strings.En.OlThicknessHint, Min = 1, Max = 4, Step = 1, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
-    public int OlThickness { get; set; } = 1;
+    [Setting(Strings.En.OlThickness, Hint = Strings.En.OlThicknessHint, Min = 0.5, Max = 4, Step = 0.25, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
+    public float OlThickness { get; set; } = 1f;
+
+    /// <summary>0.7.6: the line width counts 1080p pixels and grows with the screen (2 pixels at 4K for 1). Not an Ol* key: turning it does
+    /// not make the Outline list Custom (it is the player's screen, not the look).</summary>
+    [Setting(Strings.En.OutlineScale, Hint = Strings.En.OutlineScaleHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
+    public bool OutlineScale { get; set; } = true;
 
     [Setting(Strings.En.Strength, Hint = Strings.En.OlStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
     public float OlStrength { get; set; } = 0.8f;
@@ -151,6 +156,14 @@ public sealed class LooksSettings
 
     [Setting(Strings.En.OlMaxDepth, Hint = Strings.En.OlMaxDepthHint, Min = 0.01, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
     public float OlMaxDepth { get; set; } = 0.5f;
+
+    /// <summary>0.7.6: lines on thin things (grass, twigs) at this share of the strength.</summary>
+    [Setting(Strings.En.OlThin, Hint = Strings.En.OlThinHint, Min = 0, Max = 1, Step = 0.05, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
+    public float OlThin { get; set; } = 0.4f;
+
+    /// <summary>0.7.6: anti-aliased lines (the four nearest depth pixels, bilinear). Not an Ol* key: the player's choice, not the look's.</summary>
+    [Setting(Strings.En.OutlineSmooth, Hint = Strings.En.OutlineSmoothHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
+    public bool OutlineSmooth { get; set; } = true;
 
     [Setting(Strings.En.OlDebug, Hint = Strings.En.OlDebugHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn))]
     public bool OlDebug { get; set; }
@@ -426,7 +439,7 @@ static class Strings
         public const string FisheyeLabel = "Fisheye";
         public const string FisheyeHint = "Bends the view like a fisheye lens. Fisheye fills the whole screen; Round shows everything across with black corners, like a real round fisheye. Pairs with PZA's Camera's 0.5x lens.";
         public const string OutlineLabel = "Outline";
-        public const string OutlineHint = "Draws lines round characters, buildings and creases from the scene's depth and normals, matching Dust's Outline. PZA Outline = Ultra preset, Ink = thick and dark, Soft = faint, Tilt-Shift = for Tilt-Shift, Stylized = lighter creases. Picking one fills the Outline sliders below.";
+        public const string OutlineHint = "Draws lines round characters, buildings and creases from the scene's depth and normals, matching Dust's Outline. PZA Outline = Ultra preset, Ink = thick and dark, Soft = faint, Tilt-Shift = for Tilt-Shift, Stylized = lighter creases, Fine = thin lines, Bold = thick lines. Picking one fills the Outline sliders below.";
         public const string KuwaharaLabel = "Kuwahara";
         public const string KuwaharaHint = "A painted look: smooths areas into strokes while keeping edges sharp (non-linear smoothing). Default = plain strokes; Painted Miniature = the Dust preset; Heavy = big strokes (costs more). Picking one fills the Kuwahara sliders below.";
         public const string KwGroup = "Kuwahara";
@@ -453,9 +466,9 @@ static class Strings
         public const string NfSaturation = "Colour strength";
         public const string NfSaturationHint = "Saturation (1 = unchanged).";
         public const string NfStrengthHint = "Mixes the N64 look with Meitou's picture (1 = the full look).";
-        public const string ToonLabel = "Toon (applies at the next start)";
-        public const string ToonHint = "Cartoon lighting: the light falls into a few flat bands with a tinted shadow and a rim, inside Meitou's own lighting, so the bands follow the light and never the textures, characters included. Changes apply at the NEXT START of the game. Default = plain bands; Kenshi = the Dust preset.";
-        public const string TnGroup = "Toon (next start)";
+        public const string ToonLabel = "Toon";
+        public const string ToonHint = "Cartoon lighting: the light falls into a few flat bands with a tinted shadow and a rim, inside Meitou's own lighting, so the bands follow the light and never the textures, characters included. On Meitou 0.24.1 and newer it switches and changes LIVE (Meitou's own lighting hook); on older Meitou a change applies at the next start of the game. Default = plain bands; Kenshi = the Dust preset.";
+        public const string TnGroup = "Toon";
         public const string TnStrengthHint = "Mixes the toon light with Meitou's (1 = full toon).";
         public const string TnAutoLight = "Follow the sun";
         public const string TnAutoLightHint = "The bands follow the sun's own strength, so dawn and noon both band well (off: a fixed light reference).";
@@ -486,7 +499,7 @@ static class Strings
         public const string TnSaturation = "Colour strength";
         public const string TnSaturationHint = "Saturation of the surfaces' own colours (1 = unchanged).";
         public const string ComboLabel = "Combo";
-        public const string ComboHint = "One pick for several effects at once (PZA's Dust combos and new ones). Changing any effect afterwards shows Custom here; picking Off turns every effect off. Combos with Toon: Toon applies at the next start.";
+        public const string ComboHint = "One pick for several effects at once (PZA's Dust combos and new ones). Changing any effect afterwards shows Custom here; picking Off turns every effect off. Combos with Toon: Toon switches live on Meitou 0.24.1+, at the next start on older Meitou.";
         public const string NoirLabel = "Film noir";
         public const string NoirHint = "Hard black and white: deep blacks, a silver tint, darker edges. Sin City keeps one colour (red). Pairs with Meitou's own film grain and vignette (Settings > Graphics).";
         public const string NrGroup = "Film noir";
@@ -548,7 +561,7 @@ static class Strings
         public const string SplitLabel = "Compare (left half without)";
         public const string SplitHint = "Shows the left half of the screen without the looks, for a before / after.";
         public const string PresetsLabel = "Presets manager";
-        public const string PresetsHint = "Opens the named Preset Manager window: save, load and delete custom Post-FX presets, or copy/import PZAFX1:... share codes.";
+        public const string PresetsHint = "On opens the Preset Manager window as soon as you close Settings (it cannot sit on top of this menu): load the eight [PZA] presets, save, load and delete your own, or copy / import PZAFX1:... share codes. It stays On while the window is open; Off closes it.";
 
         public const string Strength = "Strength";
 
@@ -617,7 +630,13 @@ static class Strings
         public const string OlNormal = "Crease sensitivity";
         public const string OlNormalHint = "Lines where surfaces fold (roof edges, wall corners). Smaller = more lines; 0 = no crease lines.";
         public const string OlThickness = "Thickness";
-        public const string OlThicknessHint = "Line width in pixels.";
+        public const string OlThicknessHint = "Line width in pixels of a 1080p screen, in quarter steps (0.5 = a fine, lighter line; 4 = very bold). With 'Scale with screen' on, the same setting looks the same at 1440p and 4K.";
+        public const string OlThin = "Thin detail lines";
+        public const string OlThinHint = "How strong lines are on thin things such as grass blades, twigs and wires (1 = as strong as any line, 0 = none). Lower keeps foliage from turning into a black scribble; silhouettes of characters and buildings are not affected.";
+        public const string OutlineSmooth = "Smooth lines (anti-aliasing)";
+        public const string OutlineSmoothHint = "On: line sides are smoothed at your screen's resolution, so lines drawn from DLSS / FSR / a lower render scale have no stair steps. Off: crisp single-pixel lines (a little cheaper).";
+        public const string OutlineScale = "Scale with screen";
+        public const string OutlineScaleHint = "On: the line width grows with the screen, so 1 px at 1080p is 2 px at 4K and lines keep their look. Off: the width is in the screen's own pixels (very thin at 4K).";
         public const string OlStrengthHint = "How dark the lines are (1 = the full line colour).";
         public const string OlRed = "Line red";
         public const string OlGreen = "Line green";

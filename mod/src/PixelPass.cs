@@ -457,7 +457,7 @@ static class OutlinePass
     {
         public readonly LegacyProgram Program;
         public readonly SamplerSlot Image, Depth, Surface;
-        public readonly UniformHandle Planes, DepthThr, NormalThr, Thickness, Strength, MaxDepth, RefFar, Tan, Aspect, Colour, FlipY, Split, Debug;
+        public readonly UniformHandle Planes, DepthThr, NormalThr, Thickness, Strength, MaxDepth, RefFar, Tan, Aspect, Colour, FlipY, Split, Debug, ScaleRes, Smooth, Thin;
 
         public Variant(PostProcess pp, bool surface)
         {
@@ -470,6 +470,7 @@ static class OutlinePass
                 p.Uniform("uNormalThr"), p.Uniform("uThickness"), p.Uniform("uStrength"), p.Uniform("uMaxDepth"), p.Uniform("uRefFar"));
             (Tan, Aspect, Colour) = (p.Uniform("uTanHalfFov"), p.Uniform("uAspect"), p.Uniform("uColour"));
             (FlipY, Split, Debug) = (p.Uniform("uFlipY"), p.Uniform("uSplit"), p.Uniform("uDebug"));
+            (ScaleRes, Smooth, Thin) = (p.Uniform("uScaleRes"), p.Uniform("uSmooth"), p.Uniform("uThin"));   // 0.7.6
         }
     }
 
@@ -507,7 +508,10 @@ static class OutlinePass
         p.Set(v.Planes, Access.Planes(pp));
         p.Set(v.DepthThr, o.Depth);
         p.Set(v.NormalThr, o.Normal);
-        p.Set(v.Thickness, (float)o.Thickness);
+        p.Set(v.Thickness, o.Thickness);
+        p.Set(v.ScaleRes, PixelPass.Settings.OutlineScale ? 1f : 0f);
+        p.Set(v.Smooth, PixelPass.Settings.OutlineSmooth ? 1f : 0f);
+        p.Set(v.Thin, o.Thin);
         p.Set(v.Strength, o.Strength);
         p.Set(v.MaxDepth, o.MaxDepth);
         p.Set(v.RefFar, OutlineShader.ReferenceFar);
@@ -521,7 +525,7 @@ static class OutlinePass
         {
             s_logged = true;
             if (surface is not null) s_loggedSurface = true;
-            Log.Line($"outline: depth {o.Depth}, normal {o.Normal}, {o.Thickness} px, strength {o.Strength}, max {o.MaxDepth:0.00} x {OutlineShader.ReferenceFar:0} units, "
+            Log.Line($"outline: depth {o.Depth}, normal {o.Normal}, {o.Thickness} px{(PixelPass.Settings.OutlineScale ? " (1080p, scaled with the screen)" : "")}{(PixelPass.Settings.OutlineSmooth ? ", smooth" : "")}, thin detail {o.Thin:0.##}, strength {o.Strength}, max {o.MaxDepth:0.00} x {OutlineShader.ReferenceFar:0} units, "
                 + $"normals {(surface is not null ? "surface (_giAlbedo)" : "depth fallback")}, planes {Access.Planes(pp)}");
         }
     }

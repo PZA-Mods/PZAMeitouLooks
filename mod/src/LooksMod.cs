@@ -42,11 +42,30 @@ public sealed class LooksMod : IMod
             + $"Toon '{PixelPass.Settings.Toon}' (Settings > Mods)");
         // 0.7.0: named preset manager window (PZA's Meitou UI), opened from Settings > Mods or F10 > Mods
         PresetsWindow.Setup(context.Folder);
+        // 0.7.6: the switch follows the window; a start never begins with it On (a value kept from the last game would show On, window shut)
+        if (PixelPass.Settings.OpenPresets) LookValues.RunSuppressed(() => { if (LooksApi.Group?.Settings.FirstOrDefault(x => x.Key == nameof(LooksSettings.OpenPresets)) is { } op) op.Set(false); else PixelPass.Settings.OpenPresets = false; });
         PZA.MeitouUi.PzaUi.Install(context);
         context.AddDebugCommand("PZA's Post-FX: Presets", _ => { PresetsWindow.Open(); return "opened PZA's Post-FX Presets window"; });
+        // 0.7.6 test runs: PZA_LOOKS_OPENPRESETS=1 turns the Presets manager switch on through the settings group, as the page's click does
+        if (Environment.GetEnvironmentVariable("PZA_LOOKS_OPENPRESETS") is "1" && LooksApi.Group is { } opGroup
+            && opGroup.Settings.FirstOrDefault(x => x.Key == nameof(LooksSettings.OpenPresets)) is { } opSetting)
+        {
+            opSetting.Set(true);
+            Log.Line($"PZA_LOOKS_OPENPRESETS=1: the Presets manager switch was set as a click would (now {PixelPass.Settings.OpenPresets})");
+        }
         // 0.5.0: Toon lives in Meitou's lighting shaders, which compile once: frozen now for this game (a change applies at the next start)
-        try { Log.Line(ToonPatch.Apply(context.Harmony, LookValues.Toon(PixelPass.Settings))); }
-        catch (Exception e) { Log.Line("toon: stays OFF: patching failed (" + e.GetType().Name + ": " + e.Message + ")"); }
+        // 0.7.6: on Meitou 0.24.1+ Toon runs on Meitou's own lighting hook (toon.glsl, meitou.json "lighting"): live, no restart (ToonLive.cs)
+        if (ToonLive.Bind(context))
+        {
+            Log.Line("toon: Meitou's lighting hook is there: Toon switches and changes live (no restart)");
+            ToonLive.Sync(PixelPass.Settings);
+            if (LooksApi.Group is { } tnGroup) tnGroup.Changed += _ => ToonLive.Sync(PixelPass.Settings);
+        }
+        else
+        {
+            try { Log.Line(ToonPatch.Apply(context.Harmony, LookValues.Toon(PixelPass.Settings))); }
+            catch (Exception e) { Log.Line("toon: stays OFF: patching failed (" + e.GetType().Name + ": " + e.Message + ")"); }
+        }
         Start(context.Harmony);
     }
 
