@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- PZA's Post-FX for Meitou: the code mod (author PZA, GPLv3 or later). Built against MeitouClient 0.20.1 (gameVersion "=0.20.1").
-       The game supplies every Meitou assembly and 0Harmony at run time: they are referenced by path with Private="false" and never copied
+  <!-- PZA's Post-FX for Meitou: the code mod (author PZA, GPLv3 or later). Built against MeitouClient 0.25.0 (gameVersion ">=0.25.0").
+       The game supplies every Meitou assembly at run time: they are referenced by path with Private="false" and never copied
        into git or the output. Override MeitouDir to build against another unpacked Meitou release. -->
   <PropertyGroup>
     <!-- 0.20.1's MeitouClient.runtimeconfig.json: tfm net11.0, Microsoft.NETCore.App 11.0.0. The normal build needs a .NET 11 SDK. -->
@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.7.7</Version>
+    <Version>0.8.1</Version>
     
     <Authors>PZA</Authors>
     <Company>PZA</Company>
@@ -36,7 +36,6 @@
     <Reference Include="Meitou.Simulation"><HintPath>$(MeitouDir)\Meitou.Simulation.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Meitou.Core"><HintPath>$(MeitouDir)\Meitou.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Meitou.Data"><HintPath>$(MeitouDir)\Meitou.Data.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="0Harmony"><HintPath>$(MeitouDir)\0Harmony.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <PropertyGroup Condition="'$(DcGameFramework)' == 'true'">
@@ -60,9 +59,9 @@
     <None Remove="tools\**;out\**" />
     <None Include="meitou.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="toon.glsl" CopyToOutputDirectory="PreserveNewest" />
-    <!-- PZA's Meitou UI (0.3.1+), compiled in from source like PZA's other Meitou mods: here only for PzaSettings.Keep (settings changed by the mod,
-         e.g. PZA's Camera's Tilt-Shift buttons through LooksApi, survive a restart). No window is installed. -->
-    <Compile Include="..\..\PZAMeitouUi\src\*.cs" Link="PzaMeitouUi\%(Filename)%(Extension)" />
+    <None Include="surface.glsl" CopyToOutputDirectory="PreserveNewest" />
+    <!-- PZA's Meitou UI layout builder only: the Presets window registers natively via ModContext.AddWindow (Meitou 0.25.0+). -->
+    <Compile Include="..\..\PZAMeitouUi\src\PzaLayout.cs" Link="PzaMeitouUi\PzaLayout.cs" />
   </ItemGroup>
 
   <Target Name="CheckMeitouDir" BeforeTargets="ResolveAssemblyReferences">

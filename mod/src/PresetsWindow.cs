@@ -1,18 +1,18 @@
-// PZA's Post-FX for Meitou. Author: PZA. Licence: GPLv3 or later.
-// 0.7.0: Named Preset Manager window on PZA's Meitou UI (real Kenshi window: save, load, overwrite, delete presets in <mod folder>\presets\,
-// and generate/import compact PZAFX1:... share codes for Discord). Opened from Settings > Mods ("Presets manager") or F10 > Mods.
+// PZA's Post-FX for Meitou (0.8.0). Author: PZA. Licence: GPLv3 or later.
+// Named Preset Manager window registered natively via Meitou 0.25.0's ModContext.AddWindow + ModContext.Interface (no Harmony UI hooks).
+// Saves, loads, overwrites, and deletes presets in <mod folder>\presets\, and generates/imports compact PZAFX1:... share codes for Discord.
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
-using PZA.MeitouUi;
+using Meitou.Modding;
 using L = PZA.MeitouUi.PzaLayout;
 
 namespace PZA.Looks.Meitou;
 
 public static class PresetsWindow
 {
-    public const string Id = "pza.looks.presets";
-    public static PzaWindow? Window { get; private set; }
+    public const string Id = "presets";
 
+    static ModInterface? s_ui;
     static string s_folder = "";
     static List<PresetData> s_presets = [];
     static int s_selected = -1;
@@ -38,98 +38,65 @@ public static class PresetsWindow
             ]),
             L.HelpList("TabHelp", "lstHelp"))));
 
+    public static void Setup(ModContext context)
+    {
+        s_folder = context.Folder;
+        s_ui = context.Interface;
+        Refresh();
+        context.AddWindow(Id, MyGuiReader.ParseLayout(LayoutXml()), Bind, OnEvent);
+    }
+
     public static void Setup(string modFolder)
     {
         s_folder = modFolder;
         Refresh();
-        if (Window is not null) return;
-        Window = new PzaWindow(Id, LayoutXml)
-        {
-            Bind = Bind,
-            Event = OnEvent,
-            OpenChanged = OnOpenChanged,
-        };
-        PzaUi.Add(Window);
     }
 
-    static DateTime s_openedAt;
-    static bool s_reopened;
-
-    /// <summary>0.7.6: the window opened: the switch says On. Closed: the switch goes back Off; but a close within half a second of opening
-    /// (the Escape that closed Settings reaching the window too) opens it once more.</summary>
-    static void OnOpenChanged(bool open)
-    {
-        if (open)
-        {
-            Refresh();
-            s_openedAt = DateTime.UtcNow;
-            SetSwitch(true);
-            return;
-        }
-        if (!s_reopened && DateTime.UtcNow - s_openedAt < TimeSpan.FromMilliseconds(500))
-        {
-            s_reopened = true;
-            Log.Line("presets: closed right after opening (the Escape that closed Settings?): opened once more");
-            Window?.Open();
-            return;
-        }
-        s_reopened = false;
-        SetSwitch(false);
-    }
-
-    /// <summary>The Settings page's switch follows the window, without reopening or closing it again.</summary>
-    static void SetSwitch(bool on)
-    {
-        if (PixelPass.Settings.OpenPresets == on) return;
-        LookValues.RunSuppressed(() =>
-        {
-            var setting = LooksApi.Group?.Settings.FirstOrDefault(x => x.Key == nameof(LooksSettings.OpenPresets));
-            if (setting is not null) setting.Set(on);
-            else PixelPass.Settings.OpenPresets = on;
-        });
-    }
-
-    public static void Close()
-    {
-        s_reopened = true;   // the player turned it off: no reopen
-        Window?.Close();
-    }
+    public static bool IsOpen => s_ui is not null && s_ui.IsWindowOpen(Id);
 
     public static void Open()
     {
-        s_reopened = false;
         Refresh();
-        Log.Line(Window is null ? "presets: asked to open, but the window was never set up" : "presets: opening the Presets manager");
-        Window?.Open();
+        if (s_ui is null) { Log.Line("presets: asked to open, but ModInterface is not bound"); return; }
+        Log.Line("presets: opening the Presets manager");
+        s_ui.OpenWindow(Id);
     }
+
+    public static void Close() => s_ui?.CloseWindow(Id);
 
     public static void Refresh()
     {
         if (string.IsNullOrEmpty(s_folder)) return;
         string? keep = s_selected >= 0 && s_selected < s_presets.Count ? s_presets[s_selected].Name : null;
-        // 0.7.3: the built-in recommended presets first ("[PZA] ..."), then the player's own
         s_presets = [.. RecommendedPresets.All, .. PresetStore.List(s_folder).Where(p => !RecommendedPresets.IsRecommended(p.Name))];
         s_selected = keep is not null ? s_presets.FindIndex(p => string.Equals(p.Name, keep, StringComparison.OrdinalIgnoreCase)) : -1;
     }
 
-    static void Bind(UiBindings b)
+    static void Enable(UiBindings b, params string[] names)
     {
+        foreach (string n in names) { b.Disabled.Remove(n); b.Actions[n] = n; }
+    }
+
+    static void Bind(UiWindowBind w)
+    {
+        var b = w.Bindings;
         bool hasSel = s_selected >= 0 && s_selected < s_presets.Count;
-        PzaWindow.Enable(b, "Save", "Share", "Import");
+        Enable(b, "Save", "Share", "Import");
         bool builtIn = hasSel && RecommendedPresets.IsRecommended(s_presets[s_selected].Name);
-        if (hasSel) PzaWindow.Enable(b, "Load");
+        if (hasSel) Enable(b, "Load");
         else b.Disabled.Add("Load");
-        if (hasSel && !builtIn) PzaWindow.Enable(b, "Delete");
+        if (hasSel && !builtIn) Enable(b, "Delete");
         else b.Disabled.Add("Delete");
 
         b.Text["Root"] = "PZA'S POST-FX PRESETS";
-        PzaWindow.TabText(b, "Tabs", 0, "PRESETS");
-        PzaWindow.TabText(b, "Tabs", 1, "HELP");
+        b.Text["Tabs@tab0"] = "PRESETS";
+        b.Text["Tabs@tab1"] = "HELP";
         b.Text["lbName"] = "Preset name (saves all active Post-FX settings & sliders):";
         b.Text["edName"] = s_name;
         b.Text["Save"] = "Save";
         b.Text["lbList"] = $"Presets ({s_presets.Count}; [PZA] = recommended, built in) — double-click to load:";
-        PzaWindow.Lines(b, "lstPresets", s_presets.Select(p => p.Name), s_selected);
+        b.Lists["lstPresets"] = s_presets.Select((p, i) => new UiListItem(i.ToString(), p.Name)).ToList();
+        if (s_selected >= 0) b.SelectedItems["lstPresets"] = s_selected;
         b.Text["Load"] = "Load";
         b.Text["Share"] = "Share code";
         b.Text["Delete"] = "Delete";
@@ -137,15 +104,35 @@ public static class PresetsWindow
         b.Text["edShare"] = s_share;
         b.Text["Import"] = "Import";
         b.Text["lbStatus"] = s_status;
-        Window?.Paragraphs(b, "lstHelp",
-            "SAVING PRESETS\nType a name in the top box and click Save. Every Post-FX effect and slider (Outline, Pixel Art, Tilt-Shift, Kuwahara, N64, Toon, Noir, Halftone, Screen) is saved to mods\\PZAPostFX\\presets\\<name>.json. Saving with an existing name overwrites it.\n\n"
-            + "LOADING & DELETING\nClick a preset in the list and press Load (or double-click it). All sliders in Settings > Mods update immediately and survive restarts. Toon updates at once on Meitou 0.24.1 and newer; on older Meitou its changes apply at the next game start.\n\n"
-            + "SHARING ON DISCORD\nClick 'Share code' to encode your current settings as a single-line PZAFX1:... code in the Share box (select & Ctrl+C). To try someone else's preset, paste their PZAFX1:... code into the Share box and click Import — it applies immediately and saves under its preset name.\n\n"
-            + "POST-FX PRESETS AND MEITOU'S LOOK PRESETS\nMeitou 0.24.1's Graphics page has look presets of its own: they hold Meitou's picture settings (tone map, bloom, vignette and the rest). These Post-FX presets and PZAFX1 share codes hold Post-FX's effects and sliders, and the Meitou look list's pick. The two sit side by side: a Meitou look preset for Meitou's settings, a Post-FX preset for ours.\n\n"
-            + "RECOMMENDED PRESETS\nThe [PZA] presets at the top of the list ship with the mod: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1 and 16-Bit Miniature. Load one to try it; save it under your own name to keep a changed copy. They cannot be overwritten or deleted. Anime and Comic Book use Toon: live on Meitou 0.24.1 and newer, from the next game start on older Meitou.\n\n"
-            + "MEITOU LOOK\nOn Meitou 0.24.1 and newer, the Meitou look list in Settings > Mods lays Meitou's own picture settings over yours while it is picked: Clean (no vignette, grain or depth of field, for stylised looks), Realistic, Cinematic and Film. Nothing is saved into Meitou's settings; Off gives your own back. Hyper Realistic and Cinematic rely on it, so on older Meitou they show only their Post-FX part.\n\n"
-            + "LETTERBOX\nOn Meitou 0.24.1 and newer, PZA Letterbox drives Meitou's own Letterbox, so the bars are never drawn twice: a preset or Custom turns Meitou's Letterbox on at that shape (1.33 to 2.76), Off gives your own Meitou Letterbox setting back. Meitou's bars are crisp and solid, so Soft shows 2.39:1 bars and Edge softness / Strength are hidden. On older Meitou PZA draws the bars itself.\n\n"
-            + "OPENING THIS WINDOW\nToggle 'Presets manager' in Settings > Mods > PZA's Post-FX, or open it from F10 > Mods. Esc closes it; F7 hides it with the HUD.");
+        b.Lists["lstHelp"] = WrapHelp(
+            "SAVING PRESETS\nType a name in the top box and click Save. Every Post-FX effect and slider (Outline, Pixel Art, Tilt-Shift, Kuwahara, N64, Toon, Noir, Halftone, Screen, Meitou Look) is saved to mods\\PZAPostFX\\presets\\<name>.json. Saving with an existing name overwrites it.\n\n"
+            + "LOADING & DELETING\nClick a preset in the list and press Load (or double-click it). All sliders in Settings > Graphics > Post-FX update immediately, including live Toon and Character cel pop.\n\n"
+            + "SHARING ON DISCORD & MEITOU LOOK PRESETS\nPost-FX settings participate directly in Meitou's native Look Presets and LookBar share codes! You can also click 'Share code' here to copy a compact PZAFX1:... code for Post-FX alone, or paste & Import someone else's code.\n\n"
+            + "RECOMMENDED PRESETS\nThe [PZA] presets at the top ship with the mod: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1 and 16-Bit Miniature. Load one to try it; save under your own name to keep changes.\n\n"
+            + "CONSOLE COMMANDS\nOpen the dev console and run 'postfx' (status), 'postfx preset <name>', 'postfx off', 'postfx on', 'postfx split', or 'postfx share'.\n\n"
+            + "OPENING THIS WINDOW\nClick 'Open' next to 'Presets manager' in Settings > Graphics > Post-FX, or open it from F10 > Mods. Esc closes it; F7 hides it with the HUD.");
+    }
+
+    static List<UiListItem> WrapHelp(string text)
+    {
+        var items = new List<UiListItem>();
+        int idx = 0;
+        foreach (string para in text.Split('\n'))
+        {
+            if (para.Length == 0) { items.Add(new UiListItem((idx++).ToString(), "")); continue; }
+            string line = "";
+            foreach (string word in para.Split(' '))
+            {
+                if (line.Length + word.Length + 1 > 64 && line.Length > 0)
+                {
+                    items.Add(new UiListItem((idx++).ToString(), line));
+                    line = word;
+                }
+                else line = line.Length == 0 ? word : line + " " + word;
+            }
+            if (line.Length > 0) items.Add(new UiListItem((idx++).ToString(), line));
+        }
+        return items;
     }
 
     static void OnEvent(MyGuiEvent e)
@@ -207,14 +194,17 @@ public static class PresetsWindow
         {
             PresetStore.Apply(rec, PixelPass.Settings, LooksApi.Group);
             MeitouLetterbox.Sync(PixelPass.Settings);
-            s_status = $"Loaded '{name}': {RecommendedPresets.Blurb(name)}."
-                + (RecommendedPresets.HasToon(rec) && !ToonLive.Active ? " Its Toon applies at the next game start (this Meitou has no live lighting hook)." : "")
-                + (!MeitouLetterbox.Active && PixelPass.Settings.MeitouLook != Looks.Off ? " Its Meitou look needs Meitou 0.24.1 or newer." : "");
+            ToonLive.Sync(PixelPass.Settings);
+            PixelPass.SyncEnabled();
+            s_status = $"Loaded '{name}': {RecommendedPresets.Blurb(name)}.";
             Log.Line($"presets: loaded recommended '{name}'");
             return;
         }
         if (PresetStore.Load(s_folder, name, PixelPass.Settings, LooksApi.Group, out string err))
         {
+            MeitouLetterbox.Sync(PixelPass.Settings);
+            ToonLive.Sync(PixelPass.Settings);
+            PixelPass.SyncEnabled();
             s_status = $"Loaded preset '{name}'.";
             Log.Line($"presets: loaded '{name}'");
         }
@@ -252,6 +242,9 @@ public static class PresetsWindow
             return;
         }
         PresetStore.Apply(data, PixelPass.Settings, LooksApi.Group);
+        MeitouLetterbox.Sync(PixelPass.Settings);
+        ToonLive.Sync(PixelPass.Settings);
+        PixelPass.SyncEnabled();
         if (RecommendedPresets.IsRecommended(data.Name)) data = data with { Name = data.Name[RecommendedPresets.Prefix.Length..].Trim() + " (shared)" };
         string? saved = string.IsNullOrEmpty(s_folder) ? null : PresetStore.Save(s_folder, data.Name, PixelPass.Settings, out _);
         Refresh();

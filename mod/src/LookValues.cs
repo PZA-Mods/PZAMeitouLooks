@@ -60,14 +60,6 @@ public static class LookValues
     public static void OnChanged(ModSettingsGroup? group, LooksSettings s, string key)
     {
         if (t_applying) return;
-        // 0.7.6: the switch stays On while the window is open or waiting for Settings to close, so turning it on visibly works (0.7.0-0.7.5
-        // snapped it back Off at once: "won't let me enable the preset manager", user 2026-11-28); Off closes the window
-        if (key == nameof(LooksSettings.OpenPresets))
-        {
-            if (s.OpenPresets) PresetsWindow.Open();
-            else PresetsWindow.Close();
-            return;
-        }
         if (key == nameof(LooksSettings.Combo)) { ApplyCombo(group, s); return; }
         if (ListOf(key) is { } list)
         {

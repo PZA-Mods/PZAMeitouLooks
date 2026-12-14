@@ -29,15 +29,16 @@ public static class KuwaharaShader
             int reach = int(min(ceil(r), 4.0));            // taps per side; strided above 4 (0.5.0 tuning: the bigger Default brush, same cost)
             float stride = r / float(reach);
             vec2 px = 1.0 / uViewport;
-            vec3 m[SECTORS]; vec3 s[SECTORS]; float w[SECTORS];
-            for (int k = 0; k < SECTORS; ++k) { m[k] = vec3(0.0); s[k] = vec3(0.0); w[k] = 0.0; }
+            vec3 m[SECTORS]; vec3 mv[SECTORS]; vec3 s[SECTORS]; float w[SECTORS];
+            for (int k = 0; k < SECTORS; ++k) { m[k] = vec3(0.0); mv[k] = vec3(0.0); s[k] = vec3(0.0); w[k] = 0.0; }
             for (int j = -reach; j <= reach; ++j)
             for (int i = -reach; i <= reach; ++i)
             {
                 vec2 d = vec2(float(i), float(j)) / float(reach);   // -1..1
                 float d2 = dot(d, d);
                 if (d2 > 1.0) continue;
-                vec3 c = textureLod(uImage, vUv + vec2(float(i), float(j)) * stride * px, 0.0).rgb;
+                vec3 c = max(textureLod(uImage, vUv + vec2(float(i), float(j)) * stride * px, 0.0).rgb, vec3(0.0));
+                vec3 cv = c / (1.0 + c);   // 0.8.0 (PostStage.Scene HDR): compress for variance so bright speculars do not blow out sectors
                 float g = exp(-3.0 * d2);
                 for (int k = 0; k < SECTORS; ++k)
                 {
@@ -45,7 +46,7 @@ public static class KuwaharaShader
                     float u = d.x * cos(a) + d.y * sin(a), v = -d.x * sin(a) + d.y * cos(a);
                     float h = max(0.0, (u + ZETA) - ETA * v * v);
                     float wt = h * h * g;
-                    m[k] += wt * c; s[k] += wt * c * c; w[k] += wt;
+                    m[k] += wt * c; mv[k] += wt * cv; s[k] += wt * cv * cv; w[k] += wt;
                 }
             }
             vec3 sum = vec3(0.0); float asum = 0.0;
@@ -53,7 +54,8 @@ public static class KuwaharaShader
             {
                 if (w[k] <= 0.0) continue;
                 vec3 mean = m[k] / w[k];
-                vec3 var = abs(s[k] / w[k] - mean * mean);
+                vec3 meanV = mv[k] / w[k];
+                vec3 var = abs(s[k] / w[k] - meanV * meanV);
                 float sigma = sqrt(var.r + var.g + var.b);
                 float alpha = 1.0 / (1.0 + pow(sigma * 20.0 + 1e-4, max(uSharpness, 0.0)));
                 sum += alpha * mean; asum += alpha;

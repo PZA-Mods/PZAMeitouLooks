@@ -1,9 +1,7 @@
-// PZA's Post-FX for Meitou. Author: PZA. Licence: GPLv3 or later.
-// 0.7.6: PZA Toon LIVE on Meitou's lighting hooks (Meitou 0.24.1+; MeitouClient docs/modding.md "Lighting hooks"). meitou.json's
-// "lighting" puts toon.glsl into kenshiLight at the game's start; ModContext.Lighting (a LightingHook) then switches it (Enabled) and sets
-// its PARAM_s from any thread, drawn from the next frame with no recompile. So Toon turns on, off and changes while the game runs. On an
-// older Meitou there is no context.Lighting (the key is ignored): ToonPatch's compile-time rewrite runs instead and a change needs a restart.
-// Found by reflection (the mod builds against 0.20.1): a later Meitou that renames a member drops back to the rewrite, with a log line.
+// PZA's Post-FX for Meitou (0.8.0). Author: PZA. Licence: GPLv3 or later.
+// PZA Toon LIVE on Meitou 0.25.0+'s ModContext.Lighting (LightingHook): direct typed calls, zero reflection, zero restart.
+using Meitou.Modding;
+
 namespace PZA.Looks.Meitou;
 
 public static class ToonLive
@@ -19,42 +17,24 @@ public static class ToonLive
     static readonly Dictionary<string, float> s_sent = new(StringComparer.Ordinal);
     static bool? s_enabled;
 
-    /// <summary>True when Toon runs on Meitou's hook (a change applies at once).</summary>
     public static bool Active => s_door is not null;
+    public static IReadOnlyDictionary<string, float> Sent => s_sent;
+    public static bool? Enabled => s_enabled;
 
-    /// <summary>ModContext.Lighting, when this Meitou has it and installed our hook; false: use the rewrite.</summary>
-    public static bool Bind(object? context)
+    /// <summary>Binds directly to Meitou 0.25.0's ModContext.Lighting.</summary>
+    public static bool Bind(ModContext context)
     {
         s_door = null;
         s_sent.Clear();
         s_enabled = null;
-        try
+        var hook = context.Lighting;
+        if (hook is null)
         {
-            var hook = context?.GetType().GetProperty("Lighting")?.GetValue(context);
-            if (hook is null) return false;
-            var t = hook.GetType();
-            var enabled = t.GetProperty("Enabled");
-            var set = t.GetMethods().FirstOrDefault(m => m.Name == "Set" && m.GetParameters() is { Length: 2 } p
-                && p[0].ParameterType == typeof(string) && (p[1].ParameterType == typeof(float) || p[1].ParameterType == typeof(double)));
-            if (enabled is null || !enabled.CanWrite || set is null)
-            {
-                Log.Line("toon: this Meitou's lighting hook has no Enabled / Set(name, value) we know: the start-time rewrite is used");
-                return false;
-            }
-            bool asDouble = set.GetParameters()[1].ParameterType == typeof(double);
-            s_door = new(on => enabled.SetValue(hook, on), (name, v) =>
-            {
-                object? r = set.Invoke(hook, [name, asDouble ? (object)(double)v : v]);
-                return r is not bool b || b;
-            });
-            return true;
-        }
-        catch (Exception e)
-        {
-            Log.Line($"toon: the lighting hook could not be bound ({e.GetType().Name}: {e.Message}): the start-time rewrite is used");
-            s_door = null;
+            Log.Line("toon: ModContext.Lighting is null; Toon stays off");
             return false;
         }
+        s_door = new(on => hook.Enabled = on, hook.Set);
+        return true;
     }
 
     /// <summary>The offline check's / fuzzer's door (null = none).</summary>
@@ -73,15 +53,11 @@ public static class ToonLive
         return p;
     }
 
-    /// <summary>What was last sent (the check and the fuzzer read it).</summary>
-    public static IReadOnlyDictionary<string, float> Sent => s_sent;
-    public static bool? Enabled => s_enabled;
-
-    /// <summary>Lays the chosen Toon on the hook: the changed parameters first, then the switch (on while a Toon is picked).</summary>
+    /// <summary>Lays the chosen Toon on the hook: changed parameters first, then Enabled. Respects PixelPass.Bypass.</summary>
     public static void Sync(LooksSettings s)
     {
         if (s_door is not { } door) return;
-        var toon = LookValues.Toon(s);
+        var toon = PixelPass.Bypass ? null : LookValues.Toon(s);
         var want = Plan(toon);
         int changed = 0;
         foreach (var (name, v) in want)
@@ -95,8 +71,30 @@ public static class ToonLive
         {
             door.Enable(on);
             s_enabled = on;
-            Log.Line(on ? $"toon: '{toon!.Name}' on, live on Meitou's lighting hook ({changed} values)" : "toon: Off (Meitou's lighting hook switched off)");
+            Log.Line(on ? $"toon: '{toon!.Name}' on, live on ModContext.Lighting ({changed} values)" : "toon: Off (ModContext.Lighting switched off)");
         }
         else if (on && changed > 0) Log.Line($"toon: '{toon!.Name}' updated live ({changed} values)");
+    }
+}
+
+/// <summary>toon.glsl's banding level in C# (used by the offline check and fuzz harness).</summary>
+public static class ToonMath
+{
+    static double Smooth(double e0, double e1, double x)
+    {
+        double k = Math.Clamp((x - e0) / (e1 - e0), 0, 1);
+        return k * k * (3 - 2 * k);
+    }
+
+    static double B(float v) => float.IsFinite(v) ? v : 0;
+
+    public static double Level(ToonLook t, double share)
+    {
+        double s = Math.Max(B(t.Softness), 0.0005);
+        double x = Math.Clamp(double.IsFinite(share) ? share : 0, 0, 1.5);
+        double se = B(t.ShadowEdge), he = B(t.HighlightEdge), sl = B(t.ShadowLevel), ml = B(t.MidLevel), ll = B(t.LitLevel);
+        double level = sl + (ml - sl) * Smooth(se - s, se + s, x);
+        level += (ll - level) * Smooth(he - s, he + s, x);
+        return level / Math.Max(ll, 1e-3);
     }
 }

@@ -32,7 +32,7 @@ public static class N64Shader
             vec3 avg = vec3(0.0);
             for (int j = 0; j < 4; ++j)
             for (int i = 0; i < 6; ++i)
-                avg += textureLod(uImage, vec2((float(i) + 0.5) / 6.0, (float(j) + 0.5) / 4.0), 0.0).rgb;
+                avg += min(textureLod(uImage, vec2((float(i) + 0.5) / 6.0, (float(j) + 0.5) / 4.0), 0.0).rgb, vec3(2.0));
             avg /= 24.0;
             float d = textureLod(uDepth, vUv, 0.0).r;   // depth and picture share orientation (both render targets)
             bool sky = depthIsSky(d);
@@ -40,7 +40,7 @@ public static class N64Shader
             vec3 c = mix(orig, avg * uTint, f);
             float l = dot(c, vec3(0.299, 0.587, 0.114));
             c = mix(vec3(l), c, max(uSaturation, 0.0));
-            c = mix(orig, clamp(c, 0.0, 1.0), clamp(uStrength, 0.0, 1.0));
+            c = mix(orig, max(c, vec3(0.0)), clamp(uStrength, 0.0, 1.0));
             if (uSplit != 0 && vUv.x < 0.5) c = orig;
             fragColour = vec4(c, 1.0);
         }

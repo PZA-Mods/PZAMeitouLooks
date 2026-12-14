@@ -243,7 +243,8 @@ public static class Toons
 
 /// <summary>0.6.0: one Screen look, drawn LAST over everything (ScreenShader): lens colour fringe (chromatic aberration, which Meitou does
 /// not have), the CRT wiggle (line wobble, a slow roll, flicker) and VHS tape (tracking band, noise, colour smear, softness). Values 0..1,
-/// fringe in screen widths at the corner (every PZA preset at or under 0.002, the user's chromatic aberration cap).</summary>
+/// fringe in screen widths at the corner (every PZA preset at or under 0.003, the user's chromatic aberration cap; 0.8.1 lifted it from 0.002
+/// for the Strong preset only, every other preset stays at 0.002).</summary>
 public sealed record ScreenLook(
     string Name,
     float Fringe, float Wobble, float Roll, float Flicker, float Tracking, float Noise, float Bleed, float Soften, float Strength = 1);
@@ -253,12 +254,21 @@ public static class Screens
     public static readonly ScreenLook[] All =
     [
         new("PZA Screen - Default", 0.0015f, 0.35f, 0.15f, 0.25f, 0f, 0.08f, 0f, 0.15f),       // the CRT wiggle (Planned since 0.4.0)
-        new("PZA Screen - Lens Fringe", 0.002f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        new("PZA Screen - Chromatic Aberration", 0.002f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),          // was "Lens Fringe" (0.6.0-0.8.0)
+        new("PZA Screen - Chromatic Aberration Strong", 0.003f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),   // 0.8.1: the lifted cap
         new("PZA Screen - VHS", 0.002f, 0.25f, 0f, 0.1f, 0.5f, 0.3f, 0.6f, 0.45f),
         new("PZA Screen - VHS Worn", 0.002f, 0.5f, 0.05f, 0.2f, 1f, 0.55f, 0.85f, 0.6f),
     ];
 
     public static readonly string[] Names = [Looks.Off, .. All.Select(l => l.Name), Looks.Custom];
+
+    /// <summary>0.8.1: names a Screen had before, read from saved settings, named presets and share codes.</summary>
+    public static readonly Dictionary<string, string> OldNames = new(StringComparer.Ordinal)
+    {
+        ["PZA Screen - Lens Fringe"] = "PZA Screen - Chromatic Aberration",
+    };
+
+    public static string Current(string text) => OldNames.TryGetValue(text, out var now) ? now : text;
 
     public static ScreenLook? Find(string? name) => All.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.Ordinal));
 }

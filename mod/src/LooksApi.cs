@@ -70,7 +70,7 @@ public static class LooksApi
     /// Meitou's lighting shaders when they compile); <see cref="ToonRunning"/> is the one this game draws.</summary>
     public static string[] ToonNames => [.. Toons.Names];
     public static string Toon => PixelPass.Settings.Toon;
-    public static string ToonRunning => ToonLive.Active ? (LookValues.Toon(PixelPass.Settings)?.Name ?? Looks.Off) : ToonPatch.Frozen?.Name ?? Looks.Off;   // 0.7.6: live on the hook
+    public static string ToonRunning => ToonLive.Active && !PixelPass.Bypass ? (LookValues.Toon(PixelPass.Settings)?.Name ?? Looks.Off) : Looks.Off;
     public static bool SetToon(string name) => Set(nameof(LooksSettings.Toon), name, Toons.Names);
 
     /// <summary>Version 5: Off, every Noir's name and Custom.</summary>
@@ -86,7 +86,7 @@ public static class LooksApi
     /// <summary>Version 5: Off, every Screen's name (CRT wiggle, lens fringe, VHS) and Custom.</summary>
     public static string[] ScreenNames => [.. Screens.Names];
     public static string Screen => PixelPass.Settings.Screen;
-    public static bool SetScreen(string name) => Set(nameof(LooksSettings.Screen), name, Screens.Names);
+    public static bool SetScreen(string name) => Set(nameof(LooksSettings.Screen), Screens.Current(name), Screens.Names);   // 0.8.1: old names too
 
     /// <summary>Version 6: Off, every Letterbox's name (2.39:1, 2.00:1, 1.85:1, Soft) and Custom.</summary>
     public static string[] LetterboxNames => [.. Letterboxes.Names];
@@ -108,7 +108,9 @@ public static class LooksApi
         {   // no group (the offline check): the preset's sliders as the group's Changed would fill them
             typeof(LooksSettings).GetProperty(key)!.SetValue(PixelPass.Settings, name);
             LookValues.OnChanged(null, PixelPass.Settings, key);
-            MeitouLetterbox.Sync(PixelPass.Settings);   // 0.7.3 (with a group, its Changed does this)   // 0.6.0: as the group's Changed (a combo, or a list changed under one)
+            MeitouLetterbox.Sync(PixelPass.Settings);
+            ToonLive.Sync(PixelPass.Settings);
+            PixelPass.SyncEnabled();
         }
         return true;
     }

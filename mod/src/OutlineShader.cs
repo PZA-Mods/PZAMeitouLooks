@@ -23,7 +23,7 @@ public static class OutlineShader
     public const double Graze = 0.5;
 
     public static string Fragment(string depthConvention, bool useSurface = false) =>
-        "#version 330 core\n" + depthConvention + Head + (useSurface ? SurfaceHelper : DepthOnlyHelper) + Tail;
+        "#version 330 core\n" + depthConvention + Head + (useSurface ? SurfacePrefix + global::Meitou.Modding.PostPass.NormalGlsl + SurfaceHelper : DepthOnlyHelper) + Tail;
 
     const string Head = """
         in vec2 vUv;
@@ -81,22 +81,18 @@ public static class OutlineShader
         }
         """;
 
+    const string SurfacePrefix = """
+        uniform sampler2D uNormal;    // 0.8.0: Meitou PostPass surface normals (guaranteed even when GI/SSR are OFF)
+        uniform int uHasNormals;
+        """;
+
     const string SurfaceHelper = """
-        uniform usampler2D uSurface;  // Meitou's _giAlbedo (octahedral world-space shading normals when bit 8 of w is set)
-
-        vec3 OctDecode(vec2 p)
-        {
-            vec3 d = vec3(p.x, 1.0 - abs(p.x) - abs(p.y), p.y);
-            if (d.y < 0.0) d.xz = (1.0 - abs(d.zx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0);
-            return normalize(d);
-        }
-
         bool SurfaceNormalAt(ivec2 p, ivec2 size, out vec3 n)
         {
-            uvec4 s = texelFetch(uSurface, clamp(p, ivec2(0), size - 1), 0);
-            if ((s.w & 256u) == 0u) { n = vec3(0.0); return false; }
-            n = OctDecode(vec2(s.xy) / 65535.0 * 2.0 - 1.0);
-            return true;
+            if (uHasNormals == 0) { n = vec3(0.0); return false; }
+            vec2 uv = (vec2(clamp(p, ivec2(0), size - 1)) + 0.5) / vec2(size);
+            n = meitouNormal(uv);
+            return dot(n, n) > 0.5;
         }
 
         float NormalEdge(ivec2 c, ivec2 size, int t, float zC, float zR, float zD)

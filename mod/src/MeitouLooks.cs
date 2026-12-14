@@ -1,40 +1,59 @@
-// PZA's Post-FX for Meitou. Author: PZA. Licence: GPLv3 or later.
-// 0.7.3: "Meitou look": named sets of MEITOU'S OWN picture settings (tone map, grade, bloom, depth of field, vignette, film grain, light shafts,
-// exposure) that PZA's Post-FX lays over the player's values through the same bridge as the Letterbox (ModContext.Graphics, Meitou 0.24.1+;
-// MeitouLetterbox.cs). Nothing is written into Meitou's settings, saved file or look presets: Off (or another set) releases what we held and
-// the player's own values show again. On older Meitou the list is hidden and does nothing.
-// Keys and ranges as Meitou 0.24.1-nightly.20261127's GraphicsOverrides / WorldFrame.AddLookSliders; a key a later Meitou drops is skipped
-// (logged once), never sent.
+// PZA's Post-FX for Meitou (0.8.0). Author: PZA. Licence: GPLv3 or later.
+// "Meitou look": named sets of MEITOU'S OWN picture settings laid over the player's values through ModContext.Graphics (Meitou 0.25.0+).
+// Nothing is written into Meitou's settings or saved file: Off releases what we held and the player's own values return immediately.
 namespace PZA.Looks.Meitou;
 
 public sealed record MeitouLook(string Name, (string Key, float Value)[] Values);
 
 public static class MeitouLooks
 {
-    // Meitou's keys: a slider's label, or "Meitou: " + a switch's label (switch: 1 on, 0 off)
-    public const string ToneMap = "Tone map (0 = game)", Grading = "Grading (0 = game)", Bloom = "Meitou: Bloom", BloomStrength = "Bloom strength (0 = game)",
-        Dof = "Meitou: Depth of field", DofAperture = "Depth of field aperture (f-number)", Vignette = "Meitou: Vignette", VignetteStrength = "Vignette strength",
-        Grain = "Meitou: Film grain", GrainStrength = "Film grain strength", Shafts = "Light shafts strength", Exposure = "Adaptive exposure strength (max x)";
+    // All 24 Meitou 0.25.0 GraphicsOverrides keys (subset used by PZA presets)
+    public const string ToneMap = "Tone map (0 = game)",
+        ToneMapSwitch = "Meitou: Tone map and grade",
+        HybridAces = "Hybrid tone map: ACES share",
+        Grading = "Grading (0 = game)",
+        HeatHaze = "Heat haze strength (1 = game)",
+        Bloom = "Meitou: Bloom",
+        BloomStrength = "Bloom strength (0 = game)",
+        Dof = "Meitou: Depth of field",
+        DofAperture = "Depth of field aperture (f-number)",
+        Vignette = "Meitou: Vignette",
+        VignetteStrength = "Vignette strength",
+        Grain = "Meitou: Film grain",
+        GrainStrength = "Film grain strength",
+        NightGrade = "Meitou: Night grading",
+        NightGradeStrength = "Night grading strength (0 = game)",
+        Shafts = "Light shafts strength",
+        ShaftsAir = "Light shafts air (0 = none)",
+        ShaftsAirDawn = "Light shafts air at dawn and dusk (x)",
+        ShaftsQuality = "Light shafts quality",
+        Gtao = "Ambient occlusion quality (GTAO)",
+        Exposure = "Adaptive exposure strength (max x)",
+        StrategyCameraFx = "Meitou: Camera effects in the strategy camera";
 
     /// <summary>Tone map slider values (Meitou's ToneMapOperator): 1 shoulder, 2 ACES, 3 hybrid (clamp + ACES).</summary>
     public const float Shoulder = 1, Aces = 2, Hybrid = 3;
 
     public static readonly MeitouLook[] All =
     [
-        // for the stylised looks (anime, pixel, comic): Meitou's lens effects off so they do not fight ours
-        new("PZA Meitou - Clean", [(Vignette, 0), (Grain, 0), (Dof, 0)]),
-        // as close to a photograph as Meitou's own chain goes: grade, a little bloom, soft vignette, fine grain, light light shafts. Headless shot
-        // 2026-11-27 (0.24.1 nightly): overriding the tone map (hybrid) and exposure (1.5) and 0.6 shafts came out darker, greyer and hazier
-        // than the plain picture, so the player's tone map and exposure stay and the shafts are halved
-        new("PZA Meitou - Realistic", [(Grading, 1), (Bloom, 1), (BloomStrength, 0.04f), (Dof, 0), (Vignette, 1), (VignetteStrength, 0.15f),
-            (Grain, 1), (GrainStrength, 0.05f), (Shafts, 0.3f)]),
-        // a film camera: ACES, bloom, a shallow depth of field, a stronger vignette and grain, strong light shafts
-        // (headless shot 2026-11-27: 0.7 shafts washed it milky and f/2.8 blurred most of the ground: 0.35 and f/4)
-        new("PZA Meitou - Cinematic", [(ToneMap, Aces), (Grading, 1), (Bloom, 1), (BloomStrength, 0.06f), (Dof, 1), (DofAperture, 4f), (Vignette, 1),
-            (VignetteStrength, 0.35f), (Grain, 1), (GrainStrength, 0.15f), (Shafts, 0.35f)]),
-        // an old print: heavy grain and vignette (pairs with Film Noir and VHS)
-        new("PZA Meitou - Film", [(ToneMap, Aces), (Grading, 1), (Bloom, 1), (BloomStrength, 0.08f), (Dof, 0), (Vignette, 1), (VignetteStrength, 0.5f),
-            (Grain, 1), (GrainStrength, 0.4f)]),
+        // Stylised looks (anime, outline, comic, painted): Meitou's lens effects & heat haze off so they never fight crisp lines/grids
+        new("PZA Meitou - Clean", [(Vignette, 0), (Grain, 0), (Dof, 0), (HeatHaze, 0)]),
+        // 0.8.0: Retro / flat cel & pixel art: Clean + GTAO off (avoids dark modern AO muddying flat retro/PS1/pixel shading)
+        new("PZA Meitou - Retro", [(Vignette, 0), (Grain, 0), (Dof, 0), (HeatHaze, 0), (Gtao, 0)]),
+        // Photographic: grade, subtle bloom, soft vignette, fine grain, warm dawn/dusk shafts without midday wash
+        new("PZA Meitou - Realistic", [(ToneMapSwitch, 1), (Grading, 1), (Bloom, 1), (BloomStrength, 0.04f), (Dof, 0),
+            (Vignette, 1), (VignetteStrength, 0.15f), (Grain, 1), (GrainStrength, 0.05f),
+            (Shafts, 0.3f), (ShaftsAir, 0.25f), (ShaftsAirDawn, 1.5f)]),
+        // Film camera: ACES, bloom, shallow DOF, stronger vignette/grain, warm shafts, camera FX active in strategy view
+        new("PZA Meitou - Cinematic", [(ToneMapSwitch, 1), (ToneMap, Aces), (Grading, 1), (Bloom, 1), (BloomStrength, 0.06f),
+            (Dof, 1), (DofAperture, 4f), (Vignette, 1), (VignetteStrength, 0.35f), (Grain, 1), (GrainStrength, 0.15f),
+            (Shafts, 0.35f), (ShaftsAir, 0.3f), (ShaftsAirDawn, 1.6f), (StrategyCameraFx, 1)]),
+        // Vintage print: ACES, heavier grain and vignette (pairs with Film Noir and VHS)
+        new("PZA Meitou - Film", [(ToneMapSwitch, 1), (ToneMap, Aces), (Grading, 1), (Bloom, 1), (BloomStrength, 0.08f), (Dof, 0),
+            (Vignette, 1), (VignetteStrength, 0.5f), (Grain, 1), (GrainStrength, 0.4f)]),
+        // 0.8.0: Night / moody looks: tuned night grading + gentle bloom + clean air (pairs with Pixel 1 Night, Desert Night, Noir)
+        new("PZA Meitou - Night", [(ToneMapSwitch, 1), (ToneMap, Hybrid), (HybridAces, 0.6f), (NightGrade, 1), (NightGradeStrength, 1.2f),
+            (Bloom, 1), (BloomStrength, 0.05f), (Vignette, 1), (VignetteStrength, 0.25f), (HeatHaze, 0)]),
     ];
 
     public static readonly string[] Names = [Looks.Off, .. All.Select(l => l.Name)];
@@ -45,13 +64,9 @@ public static class MeitouLooks
     static readonly HashSet<string> s_skipped = new(StringComparer.Ordinal);
     static IReadOnlyCollection<string>? s_keys;
 
-    /// <summary>The keys this Meitou takes (Graphics.Settings), from MeitouLetterbox.Bind; null = take every key (the offline check's door).</summary>
     public static void Keys(IReadOnlyCollection<string>? keys) { s_keys = keys; s_held.Clear(); }
-
-    /// <summary>What the door holds for us now (the offline check and the fuzzer read it).</summary>
     public static IReadOnlyDictionary<string, float> Held => s_held;
 
-    /// <summary>The values a choice asks Meitou for: its set, finite, keys this Meitou knows only. Off or an unknown name: none.</summary>
     public static Dictionary<string, float> Plan(string? choice)
     {
         var want = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -69,10 +84,9 @@ public static class MeitouLooks
         return want;
     }
 
-    /// <summary>Lays the chosen set over Meitou's values through the door: releases what we held that the set no longer has, overrides what changed.</summary>
     public static void Sync(LooksSettings s, MeitouLetterbox.Door door)
     {
-        var want = Plan(s.MeitouLook);
+        var want = Plan(PixelPass.Bypass ? Looks.Off : s.MeitouLook);
         bool changed = false;
         foreach (var key in s_held.Keys.Where(k => !want.ContainsKey(k)).ToList())
         {

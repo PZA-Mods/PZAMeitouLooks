@@ -31,7 +31,7 @@ public static class PresetStore
     /// <summary>Every [Setting] property on LooksSettings that belongs in a preset (all effect lists + sliders; excludes Split and OpenPresets).</summary>
     public static readonly PropertyInfo[] PresetProps = typeof(LooksSettings)
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-        .Where(p => p.CanRead && p.CanWrite && p.GetCustomAttribute<SettingAttribute>() is not null
+        .Where(p => p.CanRead && p.CanWrite && p.PropertyType != typeof(Action) && p.GetCustomAttribute<SettingAttribute>() is not null
             && p.Name is not (nameof(LooksSettings.Split) or nameof(LooksSettings.OpenPresets)))
         .ToArray();
 
@@ -288,6 +288,7 @@ public static class PresetStore
         }
         if (p.PropertyType == typeof(string))
         {
+            text = Screens.Current(text);   // 0.8.1: a preset or share code saved with "Lens Fringe"
             if (attr?.Options is { Length: > 0 } opts && !opts.Contains(text, StringComparer.Ordinal)) return null;
             return text;
         }
