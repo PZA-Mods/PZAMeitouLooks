@@ -13,6 +13,9 @@
 //     600  Screen      — CRT wiggle / lens fringe / VHS tape, drawn last
 // Letterbox is driven directly through ModContext.Graphics (MeitouLetterbox.cs), so Meitou draws its own bars once.
 using System.Numerics;
+using System.Reflection;
+using HarmonyLib;
+using Meitou.Game.Rendering.Post;
 using Meitou.Modding;
 
 namespace PZA.Looks.Meitou;
@@ -35,6 +38,119 @@ public static class PixelPass
     static string? s_lastChoice;
     static bool s_hdrLogged;
     static int s_armedAt;
+    static FieldInfo? s_fHost, s_fGpu, s_fPost;
+    static bool s_fieldsLooked;
+    static PostProcess? s_post;
+
+    // 0.8.3: Pre-upscale hook so Outline/N64/Kuwahara run on render-res _sceneColour BEFORE DLSS/FSR/TAA.
+    // This makes _sceneColour, uDepth, and uNormal 100% co-located (same res + same Halton jitter phase)
+    // and lets DLSS/FSR/TAA temporally anti-alias and stabilize every outline pixel natively.
+    static bool s_preUpscalePatched;
+    static FieldInfo? s_fSceneColour;
+    static MethodInfo? s_mRunScenePasses;
+    static bool s_inPreUpscale;
+    static bool s_preUpscaleRan;
+
+    static void CapturePostProcess(ModFrame frame)
+    {
+        try
+        {
+            const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            if (!s_fieldsLooked)
+            {
+                s_fieldsLooked = true;
+                s_fHost = typeof(ModFrame).GetField("_host", Any);
+            }
+            var host = s_fHost?.GetValue(frame);
+            if (host is null) { s_post = null; return; }
+            s_fGpu ??= host.GetType().GetField("Gpu", Any);
+            var gpu = s_fGpu?.GetValue(host);
+            if (gpu is null) { s_post = null; return; }
+            s_fPost ??= gpu.GetType().GetField("Post", Any);
+            s_post = s_fPost?.GetValue(gpu) as PostProcess;
+        }
+        catch { s_post = null; }
+    }
+
+    static void InstallPreUpscaleHook(Action<string> log)
+    {
+        if (s_preUpscalePatched) return;
+        s_preUpscalePatched = true;
+        try
+        {
+            const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            var pp = typeof(PostProcess);
+            var runUpscale = pp.GetMethod("RunUpscale", Any, null, Type.EmptyTypes, null);
+            var runScene = pp.GetMethod("RunScenePasses", Any);
+            var sceneCol = pp.GetField("_sceneColour", Any);
+            if (runUpscale is null || runScene is null || sceneCol is null)
+            {
+                log("pre-upscale hook skipped (older Meitou without RunUpscale); using jitter-offset fallback");
+                return;
+            }
+            s_fSceneColour = sceneCol;
+            s_mRunScenePasses = runScene;
+            var h = new Harmony("pza.looks.preupscale");
+            h.Patch(runUpscale,
+                prefix: new HarmonyMethod(typeof(PixelPass), nameof(BeforeRunUpscale)),
+                finalizer: new HarmonyMethod(typeof(PixelPass), nameof(AfterRunUpscale)));
+            h.Patch(runScene,
+                postfix: new HarmonyMethod(typeof(PixelPass), nameof(AfterRunScenePasses)));
+            log("pre-upscale hook active: Scene passes (Outline/N64/Kuwahara) run before DLSS/FSR/TAA for temporal stability");
+        }
+        catch (Exception ex)
+        {
+            s_fSceneColour = null;
+            s_mRunScenePasses = null;
+            log("pre-upscale hook unavailable (" + ex.GetType().Name + "); using jitter-offset fallback");
+        }
+    }
+
+    static bool HasActiveScenePass() =>
+        !Bypass && (LookValues.N64(Settings) is not null
+            || LookValues.Kuwahara(Settings) is not null
+            || LookValues.Outline(Settings) is not null);
+
+    static void BeforeRunUpscale(object __instance, out object? __state)
+    {
+        __state = null;
+        s_preUpscaleRan = false;
+        if (s_fSceneColour is null || s_mRunScenePasses is null || !HasActiveScenePass()) return;
+        var orig = s_fSceneColour.GetValue(__instance);
+        if (orig is null) return;
+        s_inPreUpscale = true;
+        try
+        {
+            var next = s_mRunScenePasses.Invoke(__instance, [orig]);
+            if (next is not null && !ReferenceEquals(next, orig))
+            {
+                __state = orig;
+                s_fSceneColour.SetValue(__instance, next);
+                s_preUpscaleRan = true;
+            }
+        }
+        catch
+        {
+            s_preUpscaleRan = false;
+        }
+        finally
+        {
+            s_inPreUpscale = false;
+        }
+    }
+
+    static Exception? AfterRunUpscale(object __instance, object? __state, Exception? __exception)
+    {
+        if (__state is not null && s_fSceneColour is not null)
+            s_fSceneColour.SetValue(__instance, __state);
+        return __exception;
+    }
+
+    static void AfterRunScenePasses()
+    {
+        if (!s_inPreUpscale)
+            s_preUpscaleRan = false;
+    }
 
     public static int FramesDrawn { get; private set; }
     /// <summary>Test runs: PZA_LOOKS_TILT_DEBUG=1 shows Tilt-Shift's blur mask (black = sharp) instead of the picture.</summary>
@@ -51,6 +167,11 @@ public static class PixelPass
         s_faultLogged.Clear();
         s_lastChoice = null;
         s_hdrLogged = false;
+        s_post = null;
+        s_inPreUpscale = false;
+        s_preUpscaleRan = false;
+        context.AddFrame(CapturePostProcess);
+        InstallPreUpscaleHook(context.Log);
 
         // ---- PostStage.Scene (linear HDR: fog -> paint -> crisp ink outlines on top of paint) ----
         s_n64 = Add(context, new PostPass("pza.n64", N64Shader.Fragment(PostPass.DepthGlsl))
@@ -196,6 +317,7 @@ public static class PixelPass
 
     static void PrepareN64(PostPassFrame frame)
     {
+        if (s_preUpscaleRan) { frame.Skip = true; return; }
         var f = Bypass ? null : LookValues.N64(Settings);
         if (f is null || !frame.HasScene) { frame.Skip = true; return; }
         frame.Set("uFogStart", f.FogStart * N64s.FarClip);
@@ -211,6 +333,7 @@ public static class PixelPass
 
     static void PrepareKuwahara(PostPassFrame frame)
     {
+        if (s_preUpscaleRan) { frame.Skip = true; return; }
         var k = Bypass ? null : LookValues.Kuwahara(Settings);
         if (k is null) { frame.Skip = true; return; }
         frame.Set("uRadius", k.Radius);
@@ -222,9 +345,12 @@ public static class PixelPass
 
     static void PrepareOutline(PostPassFrame frame)
     {
+        if (s_preUpscaleRan) { frame.Skip = true; return; }
         var o = Bypass ? null : LookValues.Outline(Settings);
         if (o is null || !frame.HasScene) { frame.Skip = true; return; }
         frame.Set("uHasNormals", frame.HasNormals ? 1 : 0);
+        var jp = s_inPreUpscale ? Vector2.Zero : (s_post?.JitterPixels ?? Vector2.Zero);
+        frame.Set("uJitterPx", new Vector2(jp.X, frame.TopDown ? -jp.Y : jp.Y));
         frame.Set("uDepthThr", o.Depth);
         frame.Set("uNormalThr", o.Normal);
         frame.Set("uThickness", o.Thickness);

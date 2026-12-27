@@ -30,7 +30,7 @@ public static class OutlineShader
         out vec4 fragColour;
         uniform sampler2D uImage;     // the picture so far (LDR, display size)
         uniform sampler2D uDepth;     // the scene depth (render size)
-        uniform vec2 uPlanes;
+        uniform vec2 uPlanes, uJitterPx;
         uniform float uDepthThr, uNormalThr, uThickness, uStrength, uMaxDepth, uRefFar, uTanHalfFov, uAspect, uScaleRes, uSmooth, uThin;
         uniform vec3 uColour;
         uniform int uFlipY, uSplit, uDebug;
@@ -211,11 +211,12 @@ public static class OutlineShader
             w = uThickness > 0.0 ? clamp(w, 0.25, 8.0) : 1.0;   // a NaN or <= 0 setting: 1 px; a huge one: 8
             int t0 = max(1, int(floor(w)));
             float f = w >= 1.0 ? clamp(w - float(t0), 0.0, 1.0) : 0.0;
-            ivec2 nearest = clamp(ivec2(floor(vUv * vec2(size))), ivec2(0), size - 1);
+            vec2 jittered = vUv * vec2(size) + uJitterPx;
+            ivec2 nearest = clamp(ivec2(floor(jittered)), ivec2(0), size - 1);
             vec2 e;
-            if (uSmooth != 0.0)
+            if (uSmooth != 0.0 || dot(uJitterPx, uJitterPx) > 1e-10)
             {
-                vec2 p = vUv * vec2(size) - 0.5;
+                vec2 p = jittered - 0.5;
                 ivec2 c0 = ivec2(floor(p));
                 vec2 fr = clamp(p - floor(p), 0.0, 1.0);
                 vec4 wt = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
