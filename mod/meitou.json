@@ -1,7 +1,7 @@
 {
   // PZA's Post-FX for Meitou (author PZA, GPLv3 or later): PZA's Dust looks (pixel art, PS1, Soft 240, Tilt-Shift, Outline, Kuwahara, N64, Toon, Noir, Halftone, Screen) on Meitou 0.25.0+'s official Graphics & Post-FX APIs.
   "id": "pza.looks",
-  "version": "0.8.3",
+  "version": "0.9.4",
   "apiVersion": 2,
   "assemblies": ["PZALooks.Meitou.dll"],
   "entry": "PZA.Looks.Meitou.LooksMod",
@@ -16,5 +16,5 @@
   "characterSurface": {
     "file": "surface.glsl"
   },
-  "gameVersion": ">=0.25.0"
+  "gameVersion": ">=0.33.0"
 }

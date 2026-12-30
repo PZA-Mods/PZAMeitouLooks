@@ -1,0 +1,146 @@
+# PZA's Post-FX for Meitou - 简体中文 (zh)。MACHINE-DRAFTED (machine-drafted for PZA, 2026-12-28):
+# not yet checked by a native speaker. Corrections are welcome and will be credited.
+# Format: key = text (UTF-8). Escapes: \n \\ \= \#
+
+# Debug menu commands
+dbg.quickpanel = PZA's Post-FX：快捷面板
+dbg.quickpanel.ok = 已打开 PZA's Post-FX 快捷面板。
+dbg.presets = PZA's Post-FX：预设
+dbg.presets.ok = 已打开 PZA's Post-FX 预设窗口。
+
+# Quick Panel
+qp.title = PZA'S POST-FX
+qp.pill.open = 打开 PZA's Post-FX 快捷面板（一键预设、快速保存、描边）
+qp.pill.close = 关闭 PZA's Post-FX 快捷面板
+qp.fx.on = FX：开
+qp.fx.off = FX：关
+qp.fx.tip = Post-FX 总开关（保留当前设置）
+qp.toast.bypass.off = Post-FX 已绕过（关闭）。
+qp.toast.bypass.on = Post-FX 已启用（开启）。
+qp.split.on = 分屏：开
+qp.split.off = 对比
+qp.split.tip = 左半画面原版，右半画面 Post-FX
+qp.toast.split.on = 分屏对比已开启。
+qp.toast.split.off = 分屏对比已关闭。
+qp.qsave = + 快速保存
+qp.qsave.tip = 一键保存当前 Post-FX 设置（自动命名为 Custom 1、2、...）
+qp.share = 分享...
+qp.share.tip = 打开完整预设管理器，自定义名称或使用 PZAFX1 分享码
+qp.outline.hdr = 描边
+qp.ol.off = 关闭
+qp.ol.fine = 精细
+qp.ol.crisp = 清晰
+qp.ol.ink = 墨线
+qp.ol.custom = 自定义
+qp.toast.outline = 描边：{1}
+qp.ol.thick = 粗细：{1} px
+qp.ol.str = 强度：{1}
+qp.ol.thick.tip = 以 1080p 像素计的描边宽度
+qp.ol.str.tip = 描边不透明度
+qp.lut.off = LUT：关闭
+qp.lut.on = LUT：{1}
+qp.lut.tip = 点击循环切换 3D 调色 LUT
+qp.toast.lut = 调色 LUT：{1}
+qp.hal.off = 光晕：关闭
+qp.hal.on = 光晕：{1}
+qp.hal.tip = 点击循环切换 35mm HDR 胶片光晕预设
+qp.toast.hal = 胶片光晕：{1}
+qp.saved.hdr = 你保存的预设（{1}）
+qp.saved.empty = 点击上方“+ 快速保存”即可一键保存当前画面风格。
+qp.load.tip = 加载“{1}”
+qp.toast.loaded = 已加载“{1}”。
+qp.btn.save = 保存
+qp.upd.tip = 用当前设置覆盖“{1}”
+qp.toast.updated = 已更新“{1}”。
+qp.del.tip = 删除“{1}”
+qp.toast.deleted = 已删除“{1}”。
+qp.rec.hdr = 推荐的 [PZA] 预设
+qp.toast.loaded.rec = 已加载 {1}
+qp.toast.qsaved = 已快速保存“{1}”。
+
+# Presets Manager window
+win.title = PZA'S POST-FX 预设
+win.tab.presets = 预设
+win.tab.help = 帮助
+win.lbl.name = 预设名称（保存所有已启用的 Post-FX 设置与滑块）：
+win.btn.save = 保存
+win.lbl.list = 预设（{1}；[PZA] = 内置推荐）— 双击加载：
+win.btn.load = 加载
+win.btn.share = 分享码
+win.btn.delete = 删除
+win.lbl.share = 分享码（PZAFX1:...）— 点击“分享码”导出，或粘贴后点击“导入”：
+win.btn.import = 导入
+win.status.init = 输入名称后点击“保存”，或选择已保存的预设点击“加载”。
+win.status.builtin = [PZA] 开头为内置预设，请使用你自己的名称保存。
+win.status.saved = 已保存预设“{1}”。
+win.status.pick = 请先选择一个预设。
+win.status.loaded.rec = 已加载“{1}”：{2}。
+win.status.loaded = 已加载预设“{1}”。
+win.status.deleted = 已删除预设“{1}”。
+win.status.exported = 已为“{1}”生成分享码（{2} 字符）— 点击分享码输入框并按 Ctrl+C 复制。
+win.status.badshare = 无效的分享码（应以 PZAFX1:... 开头）。
+win.status.imported.saved = 已导入并保存预设“{1}”。
+win.status.imported = 已导入预设“{1}”。
+win.help.1.hdr = 保存预设
+win.help.1.body = 在顶部输入框中填写名称并点击“保存”。所有 Post-FX 效果与滑块（Outline、Pixel Art、Tilt-Shift、Kuwahara、N64、Toon、Noir、Halftone、Screen、Meitou Look）都会保存到 mods\\PZAPostFX\\presets\\<name>.json。使用已有名称保存会覆盖原文件。
+win.help.2.hdr = 加载与删除
+win.help.2.body = 在列表中点击预设并按“加载”（或双击它）。Settings > Graphics > Post-FX 中的所有滑块都会立即更新，包括实时 Toon 和角色赛璐璐增强。
+win.help.3.hdr = 在 Discord 分享与 Meitou 外观预设
+win.help.3.body = Post-FX 设置直接支持 Meitou 原生的 Look Presets 与 LookBar 分享码！你也可以在此点击“分享码”生成仅含 Post-FX 的紧凑 PZAFX1:... 代码，或粘贴他人的代码并点击“导入”。
+win.help.4.hdr = 推荐预设
+win.help.4.body = 顶部的 [PZA] 预设随模组自带：Anime、Hyper Realistic、Cinematic、Painted Miniature、Comic Book、Film Noir、Retro PS1、16-Bit Miniature、Desert Cinema、Oil Painting 和 Neon Night。加载即可试用；如需保留修改，请另存为你自己的名称。
+win.help.5.hdr = 控制台命令
+win.help.5.body = 打开开发者控制台并运行 'postfx'（状态）、'postfx preset <name>'、'postfx off'、'postfx on'、'postfx split' 或 'postfx share'。
+win.help.6.hdr = 打开此窗口
+win.help.6.body = 在 Settings > Graphics > Post-FX 中点击“Quick Panel & Presets”旁的“Open”，或通过 F10 > Mods 打开。按 Esc 关闭；按 F7 随界面隐藏。
+
+# Errors
+err.nofolder = 未设置模组文件夹。
+err.save.failed = 保存失败：{1}
+err.load.failed = 加载失败：{1}
+err.delete.failed = 删除失败：{1}
+err.preset.badname = 请输入有效的预设名称。
+err.preset.notfound = 未找到预设文件。
+err.preset.unreadable = 无法读取预设文件。
+err.preset.del.notfound = 未找到该预设。
+
+# Recommended preset blurbs
+rec.anime = 赛璐璐光照、角色色彩增强、墨水描边、柔和手绘阴影
+rec.realistic = 无风格化：Meitou 原生摄影级管线加轻微色差
+rec.cinematic = 2.39:1 宽银幕黑边、浅景深、胶片颗粒
+rec.painted = 手绘微缩桌面模型风格
+rec.comic = 赛璐璐光照、角色色彩增强、墨水描边、网点半调
+rec.noir = 老胶片质感的高反差黑白画面
+rec.ps1 = 带荧光粉三原色像素格的 CRT 电视 PS1 风格
+rec.16bit = 粗颗粒沙漠像素风加移轴微缩效果
+rec.desert = Kodak Desert 3D LUT、35mm 胶片光晕、2.39:1 黑边、轻微镜头色边
+rec.oil = 沿边缘流动的各向异性笔触、柔和描边、暖色沙漠调色
+rec.neon = CineStill 800T 35mm 光晕、Cyberpunk Neon LUT、氛围夜景调色
+
+# Console commands
+con.help = 实时控制 PZA's Post-FX：查看状态、总开关（on/off）、分屏对比、加载预设、导出分享码或打开预设窗口。
+con.off = PZA Post-FX 已绕过（关闭）。运行 'postfx on' 以恢复。
+con.on = PZA Post-FX 已启用（开启）。
+con.split = 分屏对比：{1}。
+con.presets = 已打开 PZA's Post-FX 预设窗口。
+con.preset.usage = 用法：postfx preset <name>（例如 'postfx preset Anime' 或已保存的预设名）
+con.preset.rec = 已加载推荐预设“{1}”。
+con.preset.loaded = 已加载预设“{1}”。
+con.preset.missing = 未找到预设“{1}”。内置预设：{2}
+con.luts.custom = 内置 LUT：{1} | 自定义（luts\\ 中的 .png）：{2}
+con.luts.none = 内置 LUT：{1} | luts\\ 中未找到自定义 .png LUT
+con.lut.usage = 用法：postfx lut <name|off>（内置 LUT 名、简称，或 luts\\ 中的自定义 .png 文件名）
+con.lut.off = 调色 LUT 已关闭。
+con.lut.set = 调色 LUT 已设为“{1}”。
+con.lut.custom = 已加载自定义 PNG LUT“{1}”。
+con.lut.missing = 未找到 LUT“{1}”。运行 'postfx luts' 查看可用 LUT 列表。
+con.set.usage = 用法：postfx set <Key> <Value>
+con.set.unknown = 未知设置“{1}”。
+con.set.badval = 无法将“{1}”解析为 {2}（{3}）。
+con.set.ok = 已设置 {1} = {2}。
+con.unknown = 未知子命令“{1}”。{2}
+con.status = PZA Post-FX {1} [{2}] 分屏={3} 通道={4}：{5}
+con.state.on = 开
+con.state.off = 关
+con.state.bypassed = 已绕过
+con.none = 无

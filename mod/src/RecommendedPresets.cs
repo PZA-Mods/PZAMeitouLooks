@@ -10,23 +10,33 @@ public static class RecommendedPresets
     public const string Prefix = "[PZA] ";
 
     /// <summary>One recommended look: a combo (or none), single lists set after it, the Meitou look, and whether Character cel pop is on.</summary>
-    sealed record Recipe(string Name, string Blurb, string? Combo, (string List, string Preset)[] Lists, string MeitouLook, bool CharPop = false);
+    sealed record Recipe(string Name, string BlurbKey, string? Combo, (string List, string Preset)[] Lists, string MeitouLook, bool CharPop = false);
 
     static readonly Recipe[] Recipes =
     [
-        new("Anime", "cel lighting, character pop, ink lines, soft painted shading", null,
+        new("Anime", "rec.anime", null,
             [(nameof(LooksSettings.Toon), "PZA Toon - Anime"), (nameof(LooksSettings.Outline), "PZA Outline - Ink"), (nameof(LooksSettings.Kuwahara), "PZA Kuwahara - Soft")],
             "PZA Meitou - Clean", CharPop: true),
-        new("Hyper Realistic", "no stylising: Meitou's own photographic chain and a faint chromatic aberration", null,
+        new("Hyper Realistic", "rec.realistic", null,
             [(nameof(LooksSettings.Screen), "PZA Screen - Chromatic Aberration")], "PZA Meitou - Realistic"),
-        new("Cinematic", "2.39:1 bars, shallow focus, film grain", null,
+        new("Cinematic", "rec.cinematic", null,
             [(nameof(LooksSettings.Letterbox), "PZA Letterbox - 2.39:1 Cinema"), (nameof(LooksSettings.Screen), "PZA Screen - Chromatic Aberration")], "PZA Meitou - Cinematic"),
-        new("Painted Miniature", "a painted tabletop diorama", "PZA Combo - Painted Miniature", [], "PZA Meitou - Clean"),
-        new("Comic Book", "cel lighting, character pop, ink lines, halftone dots", "PZA Combo - Comic Book", [], "PZA Meitou - Clean", CharPop: true),
-        new("Film Noir", "black and white on an old print", "PZA Combo - Film Noir", [], "PZA Meitou - Film"),
-        new("Retro PS1", "the PlayStation on a CRT", null,
-            [(nameof(LooksSettings.Look), "PZA PS1 - CRT"), (nameof(LooksSettings.Screen), "PZA Screen - Default")], "PZA Meitou - Retro"),
-        new("16-Bit Miniature", "chunky desert pixel art, tilt-shift", "PZA Combo - 16-Bit Miniature", [], "PZA Meitou - Retro"),
+        new("Painted Miniature", "rec.painted", "PZA Combo - Painted Miniature", [], "PZA Meitou - Clean"),
+        new("Comic Book", "rec.comic", "PZA Combo - Comic Book", [], "PZA Meitou - Clean", CharPop: true),
+        new("Film Noir", "rec.noir", "PZA Combo - Film Noir", [], "PZA Meitou - Film"),
+        new("Retro PS1", "rec.ps1", null,
+            [(nameof(LooksSettings.Look), "PZA PS1 - CRT"), (nameof(LooksSettings.Screen), "PZA Screen - CRT Phosphor")], "PZA Meitou - Retro"),
+        new("16-Bit Miniature", "rec.16bit", "PZA Combo - 16-Bit Miniature", [], "PZA Meitou - Retro"),
+        new("Desert Cinema", "rec.desert", null,
+            [(nameof(LooksSettings.Halation), "PZA Halation - 35mm Subtle"), (nameof(LooksSettings.Lut), "PZA LUT - Kodak Desert"),
+             (nameof(LooksSettings.Letterbox), "PZA Letterbox - 2.39:1 Cinema"),
+             (nameof(LooksSettings.Screen), "PZA Screen - Chromatic Aberration")], "PZA Meitou - Cinematic"),
+        new("Oil Painting", "rec.oil", null,
+            [(nameof(LooksSettings.Kuwahara), "PZA Kuwahara - Anisotropic"), (nameof(LooksSettings.Outline), "PZA Outline - Soft"),
+             (nameof(LooksSettings.Lut), "PZA LUT - Kodak Desert")], "PZA Meitou - Clean"),
+        new("Neon Night", "rec.neon", null,
+            [(nameof(LooksSettings.Halation), "PZA Halation - CineStill 800T"), (nameof(LooksSettings.Lut), "PZA LUT - Cyberpunk Neon")],
+            "PZA Meitou - Night"),
     ];
 
     static List<PresetData>? s_all;
@@ -35,7 +45,7 @@ public static class RecommendedPresets
     public static IReadOnlyList<PresetData> All => s_all ??= [.. Recipes.Select(Build)];
 
     /// <summary>The one-line description shown when it is loaded.</summary>
-    public static string Blurb(string name) => Recipes.FirstOrDefault(r => Prefix + r.Name == name)?.Blurb ?? "";
+    public static string Blurb(string name) => Recipes.FirstOrDefault(r => Prefix + r.Name == name) is { } r ? Strings.T(r.BlurbKey) : "";
 
     public static bool IsRecommended(string? name) => name is not null && name.StartsWith(Prefix.Trim(), StringComparison.OrdinalIgnoreCase);
 

@@ -23,6 +23,16 @@ namespace PZA.Looks.Meitou;
 public static class PixelPass
 {
     public static readonly LooksSettings Settings = new();
+    static LooksSettings? s_heldSettings;
+
+    /// <summary>0.9.3: The settings drawn on screen (the player's saved <see cref="Settings"/> unless another mod holds a transient override through <see cref="LooksApi.Hold"/>).</summary>
+    public static LooksSettings Effective => s_heldSettings ?? Settings;
+
+    internal static void SetHeld(LooksSettings? held)
+    {
+        s_heldSettings = held;
+        SyncEnabled();
+    }
 
     /// <summary>0.8.0: Master bypass (e.g. console `postfx off` / `postfx on`) without losing the player's chosen presets.</summary>
     public static bool Bypass { get; set; }
@@ -31,7 +41,7 @@ public static class PixelPass
     public static IReadOnlyList<PostPass> Passes => s_passes;
 
     static readonly List<PostPass> s_passes = [];
-    static PostPass? s_n64, s_kw, s_outline, s_tilt, s_fish, s_noir, s_ht, s_screen;
+    static PostPass? s_halation, s_n64, s_kw, s_outline, s_tilt, s_fish, s_lut, s_noir, s_ht, s_screen;
     static readonly PostPass?[] s_pixels = new PostPass?[PixelShader.PaletteCount];
     static readonly bool[] s_paletteArmed = new bool[PixelShader.PaletteCount];
     static readonly HashSet<string> s_faultLogged = new(StringComparer.Ordinal);
@@ -46,10 +56,13 @@ public static class PixelPass
     // This makes _sceneColour, uDepth, and uNormal 100% co-located (same res + same Halton jitter phase)
     // and lets DLSS/FSR/TAA temporally anti-alias and stabilize every outline pixel natively.
     static bool s_preUpscalePatched;
-    static FieldInfo? s_fSceneColour;
+    static FieldInfo? s_fSceneColour, s_fModPasses, s_fRunnerPasses;
+    static PropertyInfo? s_pModPassesAll;
     static MethodInfo? s_mRunScenePasses;
     static bool s_inPreUpscale;
     static bool s_preUpscaleRan;
+    static bool s_preUpscaleFaultLogged;
+    static readonly List<PostPass> s_pausedOtherScenePasses = [];
 
     static void CapturePostProcess(ModFrame frame)
     {
@@ -89,6 +102,7 @@ public static class PixelPass
                 return;
             }
             s_fSceneColour = sceneCol;
+            s_fModPasses = pp.GetField("_modPasses", Any);
             s_mRunScenePasses = runScene;
             var h = new Harmony("pza.looks.preupscale");
             h.Patch(runUpscale,
@@ -107,9 +121,10 @@ public static class PixelPass
     }
 
     static bool HasActiveScenePass() =>
-        !Bypass && (LookValues.N64(Settings) is not null
-            || LookValues.Kuwahara(Settings) is not null
-            || LookValues.Outline(Settings) is not null);
+        !Bypass && (LookValues.Halation(Effective) is not null
+            || LookValues.N64(Effective) is not null
+            || LookValues.Kuwahara(Effective) is not null
+            || LookValues.Outline(Effective) is not null);
 
     static void BeforeRunUpscale(object __instance, out object? __state)
     {
@@ -119,8 +134,31 @@ public static class PixelPass
         var orig = s_fSceneColour.GetValue(__instance);
         if (orig is null) return;
         s_inPreUpscale = true;
+        s_pausedOtherScenePasses.Clear();
         try
         {
+            // Temporarily disable other mods' PostStage.Scene passes so they do not execute twice per frame
+            // (once here pre-upscale and again in Meitou's normal RunScenePasses).
+            if (s_fModPasses?.GetValue(__instance) is { } runner)
+            {
+                const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                s_fRunnerPasses ??= runner.GetType().GetField("_passes", Any);
+                if (s_fRunnerPasses?.GetValue(runner) is { } modPasses)
+                {
+                    s_pModPassesAll ??= modPasses.GetType().GetProperty("All", Any);
+                    if (s_pModPassesAll?.GetValue(modPasses) is IEnumerable<PostPass> all)
+                    {
+                        foreach (var p in all)
+                        {
+                            if (p.Stage == PostStage.Scene && p.Enabled && !s_passes.Contains(p))
+                            {
+                                p.Enabled = false;
+                                s_pausedOtherScenePasses.Add(p);
+                            }
+                        }
+                    }
+                }
+            }
             var next = s_mRunScenePasses.Invoke(__instance, [orig]);
             if (next is not null && !ReferenceEquals(next, orig))
             {
@@ -129,12 +167,20 @@ public static class PixelPass
                 s_preUpscaleRan = true;
             }
         }
-        catch
+        catch (Exception ex)
         {
             s_preUpscaleRan = false;
+            if (!s_preUpscaleFaultLogged)
+            {
+                s_preUpscaleFaultLogged = true;
+                Log.Line("pre-upscale Scene pass failed: " + ex.GetType().Name + ": " + ex.Message);
+            }
         }
         finally
         {
+            for (int i = 0; i < s_pausedOtherScenePasses.Count; i++)
+                s_pausedOtherScenePasses[i].Enabled = true;
+            s_pausedOtherScenePasses.Clear();
             s_inPreUpscale = false;
         }
     }
@@ -173,7 +219,13 @@ public static class PixelPass
         context.AddFrame(CapturePostProcess);
         InstallPreUpscaleHook(context.Log);
 
-        // ---- PostStage.Scene (linear HDR: fog -> paint -> crisp ink outlines on top of paint) ----
+        // ---- PostStage.Scene (linear HDR: 35mm halation -> fog -> paint -> crisp ink outlines on top of paint) ----
+        s_halation = Add(context, new PostPass("pza.halation", HalationShader.Fragment)
+        {
+            Stage = PostStage.Scene,
+            Order = 50,
+            Prepare = PrepareHalation,
+        });
         s_n64 = Add(context, new PostPass("pza.n64", N64Shader.Fragment(PostPass.DepthGlsl))
         {
             Stage = PostStage.Scene,
@@ -206,6 +258,12 @@ public static class PixelPass
             Order = 200,
             Prepare = PrepareFisheye,
         });
+        s_lut = Add(context, new PostPass("pza.lut", LutShader.Fragment)
+        {
+            Stage = PostStage.Picture,
+            Order = 250,
+            Prepare = PrepareLut,
+        });
         s_noir = Add(context, new PostPass("pza.noir", NoirShader.Fragment)
         {
             Stage = PostStage.Picture,
@@ -236,7 +294,7 @@ public static class PixelPass
         });
 
         SyncEnabled();
-        return $"registered {s_passes.Count} PostPass passes on ModContext.AddPostPass (3 Scene + {s_passes.Count - 3} Picture; zero Harmony patches)";
+        return $"registered {s_passes.Count} PostPass passes on ModContext.AddPostPass (4 Scene + {s_passes.Count - 4} Picture; pre-upscale hook {(s_mRunScenePasses is not null ? "active" : "inactive")})";
     }
 
     static PostPass Add(ModContext context, PostPass pass)
@@ -251,21 +309,26 @@ public static class PixelPass
     public static void SyncEnabled()
     {
         bool active = !Bypass;
-        var look = active ? LookValues.Pixel(Settings) : null;
-        var tilt = active ? LookValues.Tilt(Settings) : null;
-        var fish = active ? LookValues.Fisheye(Settings) : null;
-        var line = active ? LookValues.Outline(Settings) : null;
-        var kw = active ? LookValues.Kuwahara(Settings) : null;
-        var n64 = active ? LookValues.N64(Settings) : null;
-        var noir = active ? LookValues.Noir(Settings) : null;
-        var ht = active ? LookValues.Halftone(Settings) : null;
-        var screen = active ? LookValues.Screen(Settings) : null;
+        var s = Effective;
+        var hal = active ? LookValues.Halation(s) : null;
+        var look = active ? LookValues.Pixel(s) : null;
+        var tilt = active ? LookValues.Tilt(s) : null;
+        var fish = active ? LookValues.Fisheye(s) : null;
+        var lut = active ? LookValues.Lut(s) : null;
+        var line = active ? LookValues.Outline(s) : null;
+        var kw = active ? LookValues.Kuwahara(s) : null;
+        var n64 = active ? LookValues.N64(s) : null;
+        var noir = active ? LookValues.Noir(s) : null;
+        var ht = active ? LookValues.Halftone(s) : null;
+        var screen = active ? LookValues.Screen(s) : null;
 
+        if (s_halation is not null) s_halation.Enabled = hal is not null;
         if (s_n64 is not null) s_n64.Enabled = n64 is not null;
         if (s_kw is not null) s_kw.Enabled = kw is not null;
         if (s_outline is not null) s_outline.Enabled = line is not null;
         if (s_tilt is not null) s_tilt.Enabled = tilt is not null;
         if (s_fish is not null) s_fish.Enabled = fish is not null;
+        if (s_lut is not null) s_lut.Enabled = lut is not null;
         if (s_noir is not null) s_noir.Enabled = noir is not null;
         if (s_ht is not null) s_ht.Enabled = ht is not null;
         if (s_screen is not null) s_screen.Enabled = screen is not null;
@@ -274,7 +337,7 @@ public static class PixelPass
         for (int i = 0; i < s_pixels.Length; i++)
             if (s_pixels[i] is { } p) p.Enabled = i == activePalette;
 
-        LogChoice(look, tilt, fish, line, kw, n64, noir, ht, screen);
+        LogChoice(hal, look, tilt, fish, lut, line, kw, n64, noir, ht, screen);
         LogFaults();
     }
 
@@ -285,12 +348,12 @@ public static class PixelPass
                 Log.Line($"post pass '{p.Name}' faulted: {p.Fault}");
     }
 
-    static void LogChoice(PixelLook? look, TiltLook? tilt, FisheyeLook? fish, OutlineLook? line, KuwaharaLook? kw, N64Look? n64,
+    static void LogChoice(HalationLook? hal, PixelLook? look, TiltLook? tilt, FisheyeLook? fish, LutLook? lut, OutlineLook? line, KuwaharaLook? kw, N64Look? n64,
         NoirLook? noir, HalftoneLook? ht, ScreenLook? screen)
     {
         string choice = (Bypass ? "[BYPASS] " : "")
-            + $"look '{look?.Name ?? Looks.Off}', Tilt-Shift '{tilt?.Name ?? Looks.Off}', Fisheye '{fish?.Name ?? Looks.Off}', "
-            + $"Outline '{line?.Name ?? Looks.Off}', Kuwahara '{kw?.Name ?? Looks.Off}', N64 '{n64?.Name ?? Looks.Off}', "
+            + $"Halation '{hal?.Name ?? Looks.Off}', look '{look?.Name ?? Looks.Off}', Tilt-Shift '{tilt?.Name ?? Looks.Off}', Fisheye '{fish?.Name ?? Looks.Off}', "
+            + $"LUT '{lut?.Name ?? Looks.Off}', Outline '{line?.Name ?? Looks.Off}', Kuwahara '{kw?.Name ?? Looks.Off}', N64 '{n64?.Name ?? Looks.Off}', "
             + $"Noir '{noir?.Name ?? Looks.Off}', Halftone '{ht?.Name ?? Looks.Off}', Screen '{screen?.Name ?? Looks.Off}'";
         if (choice == s_lastChoice) return;
         s_lastChoice = choice;
@@ -315,10 +378,24 @@ public static class PixelPass
         FramesDrawn++;
     }
 
+    static void PrepareHalation(PostPassFrame frame)
+    {
+        if (s_preUpscaleRan) { frame.Skip = true; return; }
+        var h = Bypass ? null : LookValues.Halation(Effective);
+        if (h is null || !frame.HasScene) { frame.Skip = true; return; }
+        frame.Bind("uBlueNoise", BlueNoise.Texture);
+        frame.Set("uThreshold", h.Threshold);
+        frame.Set("uRadius", h.Radius);
+        frame.Set("uTint", new Vector3(h.Red, h.Green, h.Blue));
+        frame.Set("uStrength", h.Strength);
+        frame.Set("uSplit", Settings.Split ? 1 : 0);
+        MarkFrameDrawn();
+    }
+
     static void PrepareN64(PostPassFrame frame)
     {
         if (s_preUpscaleRan) { frame.Skip = true; return; }
-        var f = Bypass ? null : LookValues.N64(Settings);
+        var f = Bypass ? null : LookValues.N64(Effective);
         if (f is null || !frame.HasScene) { frame.Skip = true; return; }
         frame.Set("uFogStart", f.FogStart * N64s.FarClip);
         frame.Set("uFogEnd", f.FogEnd * N64s.FarClip);
@@ -334,11 +411,12 @@ public static class PixelPass
     static void PrepareKuwahara(PostPassFrame frame)
     {
         if (s_preUpscaleRan) { frame.Skip = true; return; }
-        var k = Bypass ? null : LookValues.Kuwahara(Settings);
+        var k = Bypass ? null : LookValues.Kuwahara(Effective);
         if (k is null) { frame.Skip = true; return; }
         frame.Set("uRadius", k.Radius);
         frame.Set("uSharpness", k.Sharpness);
         frame.Set("uStrength", k.Strength);
+        frame.Set("uAnisotropy", k.Anisotropy);
         frame.Set("uSplit", Settings.Split ? 1 : 0);
         MarkFrameDrawn();
     }
@@ -346,7 +424,7 @@ public static class PixelPass
     static void PrepareOutline(PostPassFrame frame)
     {
         if (s_preUpscaleRan) { frame.Skip = true; return; }
-        var o = Bypass ? null : LookValues.Outline(Settings);
+        var o = Bypass ? null : LookValues.Outline(Effective);
         if (o is null || !frame.HasScene) { frame.Skip = true; return; }
         frame.Set("uHasNormals", frame.HasNormals ? 1 : 0);
         var jp = s_inPreUpscale ? Vector2.Zero : (s_post?.JitterPixels ?? Vector2.Zero);
@@ -371,7 +449,7 @@ public static class PixelPass
 
     static void PrepareTilt(PostPassFrame frame)
     {
-        var t = Bypass ? null : LookValues.Tilt(Settings);
+        var t = Bypass ? null : LookValues.Tilt(Effective);
         if (t is null || !frame.HasScene) { frame.Skip = true; return; }
         float pitch = TiltPass.PitchBelowHorizon(frame.View);
         var (n, gain) = TiltPass.Plane(pitch, t.Upright);
@@ -401,7 +479,7 @@ public static class PixelPass
 
     static void PrepareFisheye(PostPassFrame frame)
     {
-        var f = Bypass ? null : LookValues.Fisheye(Settings);
+        var f = Bypass ? null : LookValues.Fisheye(Effective);
         if (f is null) { frame.Skip = true; return; }
         frame.Set("uStrength", f.Strength);
         frame.Set("uTanHalfFov", FisheyePass.TanHalf(frame.FieldOfView));
@@ -412,10 +490,28 @@ public static class PixelPass
         MarkFrameDrawn();
     }
 
+    static void PrepareLut(PostPassFrame frame)
+    {
+        var lt = Bypass ? null : LookValues.Lut(Effective);
+        if (lt is null || SkipSdrOnly(frame)) { frame.Skip = true; return; }
+        var (tex, size) = LutLibrary.Get(lt.LutId);
+        frame.Bind("uLut", tex);
+        frame.Bind("uBlueNoise", BlueNoise.Texture);
+        frame.Set("uLutSize", (float)size);
+        frame.Set("uTemp", lt.Temperature);
+        frame.Set("uSat", lt.Saturation);
+        frame.Set("uStrength", lt.Strength);
+        frame.Set("uTime", ScreenPass.Clock(frame.Seconds));
+        frame.Set("uSplit", Settings.Split ? 1 : 0);
+        MarkFrameDrawn();
+    }
+
     static void PrepareNoir(PostPassFrame frame)
     {
-        var n = Bypass ? null : LookValues.Noir(Settings);
+        var n = Bypass ? null : LookValues.Noir(Effective);
         if (n is null || SkipSdrOnly(frame)) { frame.Skip = true; return; }
+        frame.Bind("uBlueNoise", BlueNoise.Texture);
+        frame.Set("uTime", ScreenPass.Clock(frame.Seconds));
         frame.Set("uContrast", n.Contrast);
         frame.Set("uCrush", n.Crush);
         frame.Set("uTintAmount", n.TintAmount);
@@ -430,7 +526,7 @@ public static class PixelPass
 
     static void PrepareHalftone(PostPassFrame frame)
     {
-        var h = Bypass ? null : LookValues.Halftone(Settings);
+        var h = Bypass ? null : LookValues.Halftone(Effective);
         if (h is null || SkipSdrOnly(frame)) { frame.Skip = true; return; }
         frame.Set("uDot", h.DotSize);
         frame.Set("uAngle", h.Angle);
@@ -446,7 +542,7 @@ public static class PixelPass
 
     static void PreparePixel(PostPassFrame frame, int palette)
     {
-        var l = Bypass ? null : LookValues.Pixel(Settings);
+        var l = Bypass ? null : LookValues.Pixel(Effective);
         if (l is null || l.Palette != palette || SkipSdrOnly(frame)) { frame.Skip = true; return; }
         if (!s_paletteArmed[palette])
         {
@@ -454,6 +550,7 @@ public static class PixelPass
             SafeStart.Arm($"the pixel look '{l.Name}' (palette {LookValues.Palettes[palette]})");
             s_armedAt = FramesDrawn;
         }
+        frame.Bind("uBlueNoise", BlueNoise.Texture);
         frame.Set("uPixelSize", l.PixelSize);
         frame.Set("uNativeLines", l.NativeLines);
         frame.Set("uDither", l.Dither);
@@ -468,6 +565,7 @@ public static class PixelPass
         frame.Set("uSampling", l.Sampling);
         frame.Set("uLiftNight", l.LiftNight ? 1 : 0);
         frame.Set("uKeepBlack", l.KeepBlack ? 1 : 0);
+        frame.Set("uDitherMode", l.DitherMode);
         frame.Set("uSplit", Settings.Split ? 1 : 0);
         frame.Set("uFlipY", frame.TopDown ? 0 : 1);
         MarkFrameDrawn();
@@ -475,8 +573,9 @@ public static class PixelPass
 
     static void PrepareScreen(PostPassFrame frame)
     {
-        var c = Bypass ? null : LookValues.Screen(Settings);
+        var c = Bypass ? null : LookValues.Screen(Effective);
         if (c is null || SkipSdrOnly(frame)) { frame.Skip = true; return; }
+        frame.Bind("uBlueNoise", BlueNoise.Texture);
         frame.Set("uTime", ScreenPass.Clock(frame.Seconds));
         frame.Set("uFringe", c.Fringe);
         frame.Set("uWobble", c.Wobble);
@@ -486,6 +585,7 @@ public static class PixelPass
         frame.Set("uNoise", c.Noise);
         frame.Set("uBleed", c.Bleed);
         frame.Set("uSoften", c.Soften);
+        frame.Set("uPhosphor", c.Phosphor);
         frame.Set("uStrength", c.Strength);
         frame.Set("uFlipY", frame.TopDown ? 0 : 1);
         frame.Set("uSplit", Settings.Split ? 1 : 0);

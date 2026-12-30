@@ -103,9 +103,10 @@ public static class PixelShader
         in vec2 vUv;
         out vec4 fragColour;
         uniform sampler2D uImage;     // the composite's finished LDR picture (display size, after FXAA / SMAA / heat haze)
+        uniform sampler2D uBlueNoise; // 0.9.0: 64x64 toroidal Void-and-Cluster Blue Noise (DitherMode = 3)
         uniform vec2 uViewport;       // display size in pixels
         uniform float uPixelSize, uNativeLines, uDither, uContrast, uShadowLift, uHighlightHold, uScanlines, uCrtSoft, uBleed, uStrength;
-        uniform int uLevels, uSampling, uLiftNight, uKeepBlack, uSplit, uFlipY;
+        uniform int uLevels, uSampling, uLiftNight, uKeepBlack, uDitherMode, uSplit, uFlipY;
 
         const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -133,6 +134,17 @@ public static class PixelShader
         const float PS1DITHER[16] = float[](-4.0, 0.0, -3.0, 1.0, 2.0, -2.0, 3.0, -1.0, -3.0, 1.0, -4.0, 0.0, 3.0, -1.0, 2.0, -2.0);
         // N64 RDP "magic square" dither, 0..7 in 8-bit steps (community port of angrylion-rdp; unverified against hardware)
         const float N64MAGIC[16] = float[](0.0, 6.0, 1.0, 7.0, 4.0, 2.0, 5.0, 3.0, 3.0, 5.0, 2.0, 4.0, 7.0, 1.0, 6.0, 0.0);
+
+        // Prototype #4 (Maxime Heckel "The Art of Dithering"): analytic 8x8 Bayer (zero extra table bloat) and Interleaved Gradient Noise (IGN)
+        float Bayer8(ivec2 p)
+        {
+            int x = p.x & 7, y = p.y & 7;
+            int b0 = ((x ^ y) & 1) * 2 + (y & 1);
+            int b1 = (((x >> 1) ^ (y >> 1)) & 1) * 2 + ((y >> 1) & 1);
+            int b2 = (((x >> 2) ^ (y >> 2)) & 1) * 2 + ((y >> 2) & 1);
+            return (float(b0 * 16 + b1 * 4 + b2) + 0.5) / 64.0;
+        }
+        float IgnDither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
         // p: top-down picture pixels (0,0 = top-left corner)
         vec3 SceneAt(vec2 p)
@@ -258,7 +270,10 @@ public static class PixelShader
             c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
             c = Tone(c);
             int bi = (int(cell.x) & 3) + 4 * (int(cell.y) & 3);
-            float d = (BAYER[bi] + 0.5) / 16.0;
+            float d = uDitherMode == 1 ? Bayer8(ivec2(cell))
+                : (uDitherMode == 2 ? IgnDither(cell)
+                : (uDitherMode == 3 ? texelFetch(uBlueNoise, ivec2(cell) & 63, 0).r
+                : (BAYER[bi] + 0.5) / 16.0));
             vec3 res;
             #if PZA_PAL == 1
             {

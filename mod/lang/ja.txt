@@ -1,0 +1,146 @@
+# PZA's Post-FX for Meitou - 日本語 (ja)。MACHINE-DRAFTED (machine-drafted for PZA, 2026-12-28):
+# not yet checked by a native speaker. Corrections are welcome and will be credited.
+# Format: key = text (UTF-8). Escapes: \n \\ \= \#
+
+# Debug menu commands
+dbg.quickpanel = PZA's Post-FX：クイックパネル
+dbg.quickpanel.ok = PZA's Post-FX クイックパネルを開きました。
+dbg.presets = PZA's Post-FX：プリセット
+dbg.presets.ok = PZA's Post-FX プリセットウィンドウを開きました。
+
+# Quick Panel
+qp.title = PZA'S POST-FX
+qp.pill.open = PZA's Post-FX クイックパネルを開く（ワンクリックプリセット、クイック保存、アウトライン）
+qp.pill.close = PZA's Post-FX クイックパネルを閉じる
+qp.fx.on = FX: オン
+qp.fx.off = FX: オフ
+qp.fx.tip = Post-FX 全体のオン／オフ（設定は保持されます）
+qp.toast.bypass.off = Post-FX をバイパスしました（オフ）。
+qp.toast.bypass.on = Post-FX を有効にしました（オン）。
+qp.split.on = 分割: オン
+qp.split.off = 比較
+qp.split.tip = 左半分はバニラ、右半分は Post-FX
+qp.toast.split.on = 分割比較：オン。
+qp.toast.split.off = 分割比較：オフ。
+qp.qsave = + クイック保存
+qp.qsave.tip = 現在の Post-FX 設定をワンクリックで保存（自動名 Custom 1, 2, ...）
+qp.share = 共有...
+qp.share.tip = プリセット管理ウィンドウを開き、任意の名前や PZAFX1 共有コードを使う
+qp.outline.hdr = アウトライン
+qp.ol.off = オフ
+qp.ol.fine = 細め
+qp.ol.crisp = 鮮明
+qp.ol.ink = インク
+qp.ol.custom = カスタム
+qp.toast.outline = アウトライン：{1}
+qp.ol.thick = 太さ：{1} px
+qp.ol.str = 強さ：{1}
+qp.ol.thick.tip = 1080p 基準のアウトライン幅（ピクセル）
+qp.ol.str.tip = アウトラインの不透明度
+qp.lut.off = LUT: オフ
+qp.lut.on = LUT: {1}
+qp.lut.tip = クリックで 3D カラーグレーディング LUT を切り替え
+qp.toast.lut = カラー LUT：{1}
+qp.hal.off = ハレーション: オフ
+qp.hal.on = ハレ: {1}
+qp.hal.tip = クリックで 35mm HDR フィルムハレーションのプリセットを切り替え
+qp.toast.hal = ハレーション：{1}
+qp.saved.hdr = 保存済みプリセット（{1}）
+qp.saved.empty = 上の「+ クイック保存」をクリックすると現在の見た目をワンクリックで保存できます。
+qp.load.tip = 「{1}」を読み込む
+qp.toast.loaded = 「{1}」を読み込みました。
+qp.btn.save = 保存
+qp.upd.tip = 現在の設定で「{1}」を上書き
+qp.toast.updated = 「{1}」を更新しました。
+qp.del.tip = 「{1}」を削除
+qp.toast.deleted = 「{1}」を削除しました。
+qp.rec.hdr = おすすめ [PZA] プリセット
+qp.toast.loaded.rec = {1} を読み込みました
+qp.toast.qsaved = 「{1}」をクイック保存しました。
+
+# Presets Manager window
+win.title = PZA'S POST-FX プリセット
+win.tab.presets = プリセット
+win.tab.help = ヘルプ
+win.lbl.name = プリセット名（有効な Post-FX 設定とスライダーをすべて保存）：
+win.btn.save = 保存
+win.lbl.list = プリセット（{1}；[PZA] = 内蔵おすすめ）— ダブルクリックで読み込み：
+win.btn.load = 読み込み
+win.btn.share = 共有コード
+win.btn.delete = 削除
+win.lbl.share = 共有コード（PZAFX1:...）—「共有コード」で出力、または貼り付けて「インポート」：
+win.btn.import = インポート
+win.status.init = 名前を入力して「保存」を押すか、保存済みプリセットを選んで「読み込み」を押してください。
+win.status.builtin = [PZA] の名前は内蔵プリセットです。自分の名前で保存してください。
+win.status.saved = プリセット「{1}」を保存しました。
+win.status.pick = 先にプリセットを選択してください。
+win.status.loaded.rec = 「{1}」を読み込みました：{2}。
+win.status.loaded = プリセット「{1}」を読み込みました。
+win.status.deleted = プリセット「{1}」を削除しました。
+win.status.exported = 「{1}」の共有コードを作成しました（{2} 文字）— 共有欄をクリックして Ctrl+C でコピーしてください。
+win.status.badshare = 無効な共有コードです（PZAFX1:... 形式が必要です）。
+win.status.imported.saved = プリセット「{1}」をインポートして保存しました。
+win.status.imported = プリセット「{1}」をインポートしました。
+win.help.1.hdr = プリセットの保存
+win.help.1.body = 上の欄に名前を入力して「保存」をクリックします。すべての Post-FX 効果とスライダー（Outline、Pixel Art、Tilt-Shift、Kuwahara、N64、Toon、Noir、Halftone、Screen、Meitou Look）が mods\\PZAPostFX\\presets\\<name>.json に保存されます。同じ名前で保存すると上書きされます。
+win.help.2.hdr = 読み込みと削除
+win.help.2.body = 一覧からプリセットを選んで「読み込み」を押します（ダブルクリックでも可）。Settings > Graphics > Post-FX の全スライダーが即座に更新され、リアルタイム Toon やキャラクターのセル強調も反映されます。
+win.help.3.hdr = Discord での共有と Meitou ルックプリセット
+win.help.3.body = Post-FX の設定は Meitou 標準の Look Presets や LookBar 共有コードに直接対応しています。ここで「共有コード」を押して Post-FX 専用のコンパクトな PZAFX1:... コードをコピーしたり、他の人のコードを貼り付けて「インポート」することもできます。
+win.help.4.hdr = おすすめプリセット
+win.help.4.body = 一覧上部の [PZA] プリセットは MOD 同梱です：Anime、Hyper Realistic、Cinematic、Painted Miniature、Comic Book、Film Noir、Retro PS1、16-Bit Miniature、Desert Cinema、Oil Painting、Neon Night。読み込んで試し、調整を残したい場合は自分の名前で保存してください。
+win.help.5.hdr = コンソールコマンド
+win.help.5.body = 開発コンソールを開いて 'postfx'（状態）、'postfx preset <name>'、'postfx off'、'postfx on'、'postfx split'、'postfx share' を実行できます。
+win.help.6.hdr = このウィンドウを開く
+win.help.6.body = Settings > Graphics > Post-FX の「Quick Panel & Presets」横の「Open」を押すか、F10 > Mods から開きます。Esc で閉じ、F7 で HUD と一緒に非表示になります。
+
+# Errors
+err.nofolder = MOD フォルダが設定されていません。
+err.save.failed = 保存に失敗しました：{1}
+err.load.failed = 読み込みに失敗しました：{1}
+err.delete.failed = 削除に失敗しました：{1}
+err.preset.badname = 有効なプリセット名を入力してください。
+err.preset.notfound = プリセットファイルが見つかりません。
+err.preset.unreadable = プリセットファイルを読み込めません。
+err.preset.del.notfound = プリセットが見つかりません。
+
+# Recommended preset blurbs
+rec.anime = セル調ライティング、キャラ色強調、インク輪郭線、柔らかな絵画調シェーディング
+rec.realistic = スタイライズなし：Meitou 本来の写真調パイプラインとわずかな色収差
+rec.cinematic = 2.39:1 シネマ黒帯、浅い被写界深度、フィルムグレイン
+rec.painted = 塗装された卓上ジオラマ風
+rec.comic = セル調ライティング、キャラ色強調、インク輪郭線、ハーフトーン網点
+rec.noir = 古いフィルムプリント風の硬調モノクロ
+rec.ps1 = 蛍光体トライアド付き CRT モニター上の PlayStation 風
+rec.16bit = 粗めの砂漠ピクセルアートとチルトシフト
+rec.desert = Kodak Desert 3D LUT、35mm フィルムハレーション、2.39:1 黒帯、微細なレンズ収差
+rec.oil = 輪郭に沿う異方性ブラシストローク、柔らかな輪郭線、暖色系の砂漠グレーディング
+rec.neon = CineStill 800T 35mm ハレーション、Cyberpunk Neon LUT、ムードのある夜景グレーディング
+
+# Console commands
+con.help = PZA's Post-FX をリアルタイム制御：状態確認、全体バイパス（on/off）、分割比較、プリセット読み込み、共有コード出力、プリセット画面を開く。
+con.off = PZA Post-FX をバイパスしました（オフ）。戻すには 'postfx on' を実行してください。
+con.on = PZA Post-FX は有効です（オン）。
+con.split = 分割比較：{1}。
+con.presets = PZA's Post-FX プリセットウィンドウを開きました。
+con.preset.usage = 使い方：postfx preset <name>（例：'postfx preset Anime' または保存済みプリセット名）
+con.preset.rec = おすすめプリセット「{1}」を読み込みました。
+con.preset.loaded = プリセット「{1}」を読み込みました。
+con.preset.missing = プリセット「{1}」が見つかりません。内蔵プリセット：{2}
+con.luts.custom = 内蔵 LUT：{1} | カスタム（luts\\ 内の .png）：{2}
+con.luts.none = 内蔵 LUT：{1} | luts\\ にカスタム .png LUT が見つかりません
+con.lut.usage = 使い方：postfx lut <name|off>（内蔵 LUT 名、短縮名、または luts\\ のカスタム .png ファイル名）
+con.lut.off = カラー LUT をオフにしました。
+con.lut.set = カラー LUT を「{1}」に設定しました。
+con.lut.custom = カスタム PNG LUT「{1}」を読み込みました。
+con.lut.missing = LUT「{1}」が見つかりません。利用可能な LUT は 'postfx luts' で確認できます。
+con.set.usage = 使い方：postfx set <Key> <Value>
+con.set.unknown = 不明な設定「{1}」です。
+con.set.badval = 「{1}」を {2}（{3}）として解釈できません。
+con.set.ok = {1} = {2} に設定しました。
+con.unknown = 不明なサブコマンド「{1}」です。{2}
+con.status = PZA Post-FX {1} [{2}] 分割={3} パス={4}: {5}
+con.state.on = オン
+con.state.off = オフ
+con.state.bypassed = バイパス
+con.none = なし

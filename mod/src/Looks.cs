@@ -23,7 +23,8 @@ public sealed record PixelLook(
     float NativeLines = 0,  // NativeResolution: 0 off, else the line count (240)
     float Strength = 1,     // 0.4.0 sliders: mix with Meitou's picture
     bool LiftNight = true,  // LiftNight (1 in every look)
-    bool KeepBlack = true); // KeepBlack (Desert 16's 17th colour; 1 in every look)
+    bool KeepBlack = true,  // KeepBlack (Desert 16's 17th colour; 1 in every look)
+    int DitherMode = 0);    // Prototype #4: 0 Bayer 4x4, 1 Bayer 8x8, 2 IGN
 
 public static class Looks
 {
@@ -152,7 +153,8 @@ public sealed record KuwaharaLook(
     string Name,
     float Radius,      // Radius (pixels at 1080 rows, scaled with the height)
     float Sharpness,   // Sharpness (how strongly the calmest sector wins)
-    float Strength);   // Strength (mix with the picture)
+    float Strength,    // Strength (mix with the picture)
+    float Anisotropy = 0f); // Prototype #2: 0 isotropic disc, 1 full structure-tensor ellipse along edges
 
 public static class Kuwaharas
 {
@@ -164,6 +166,7 @@ public static class Kuwaharas
         new("PZA Kuwahara - Painted Miniature", 3f, 8f, 0.8f),
         new("PZA Kuwahara - Soft", 2f, 6f, 0.6f),
         new("PZA Kuwahara - Heavy", 8f, 12f, 1f),
+        new("PZA Kuwahara - Anisotropic", 5f, 10f, 1f, 0.85f),
     ];
 
     public static readonly string[] Names = [Looks.Off, .. All.Select(l => l.Name), Looks.Custom];
@@ -247,13 +250,15 @@ public static class Toons
 /// for the Strong preset only, every other preset stays at 0.002).</summary>
 public sealed record ScreenLook(
     string Name,
-    float Fringe, float Wobble, float Roll, float Flicker, float Tracking, float Noise, float Bleed, float Soften, float Strength = 1);
+    float Fringe, float Wobble, float Roll, float Flicker, float Tracking, float Noise, float Bleed, float Soften, float Strength = 1,
+    float Phosphor = 0f);   // Prototype #4: CRT RGB phosphor subpixel triad / slot-mask strength
 
 public static class Screens
 {
     public static readonly ScreenLook[] All =
     [
         new("PZA Screen - Default", 0.0015f, 0.35f, 0.15f, 0.25f, 0f, 0.08f, 0f, 0.15f),       // the CRT wiggle (Planned since 0.4.0)
+        new("PZA Screen - CRT Phosphor", 0.0015f, 0.25f, 0.1f, 0.18f, 0f, 0.06f, 0.15f, 0.2f, 1f, 0.65f),
         new("PZA Screen - Chromatic Aberration", 0.002f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),          // was "Lens Fringe" (0.6.0-0.8.0)
         new("PZA Screen - Chromatic Aberration Strong", 0.003f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),   // 0.8.1: the lifted cap
         new("PZA Screen - VHS", 0.002f, 0.25f, 0f, 0.1f, 0.5f, 0.3f, 0.6f, 0.45f),

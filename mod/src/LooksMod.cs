@@ -8,6 +8,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using Meitou.Localisation;
 using Meitou.Modding;
 
 namespace PZA.Looks.Meitou;
@@ -28,6 +29,10 @@ public sealed class LooksMod : IMod
 
         SafeStart.Folder(context.Folder);
         SafeStart.Check(PixelPass.Settings, LooksApi.Group);
+        foreach (var line in Strings.Init(context.Folder, Loc.Language?.Code ?? "en", PixelPass.Settings.Language))
+            Log.Line(line);
+        int userLuts = LutLibrary.ScanFolder(context.Folder);
+        if (userLuts > 0) Log.Line($"lut: found {userLuts} custom .png LUT(s) in luts\\");
         LookValues.Hook(LooksApi.Group, PixelPass.Settings);
         TestOverrides();
 
@@ -51,21 +56,23 @@ public sealed class LooksMod : IMod
         {
             grp.Changed += _ =>
             {
-                MeitouLetterbox.Sync(PixelPass.Settings);
-                ToonLive.Sync(PixelPass.Settings);
-                PixelPass.SyncEnabled();
+                LooksApi.RefreshHolds();
             };
         }
-
-        // Native Presets Manager window + debug menu entry + dev console commands
-        PresetsWindow.Setup(context);
-        context.AddDebugCommand("PZA's Post-FX: Presets", _ => { PresetsWindow.Open(); return "opened PZA's Post-FX Presets window"; });
-        ConsoleCommands.Register(context);
 
         string version = typeof(LooksMod).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
         int plus = version.IndexOf('+');
         if (plus >= 0) version = version[..plus];
-        Log.Line($"{version} for Meitou (>=0.25.0), by PZA: look '{PixelPass.Settings.Look}', Tilt-Shift '{PixelPass.Settings.TiltShift}', "
+        ConsoleCommands.Version = version;
+
+        // Native Quick-Panel (Meitou UI HUD pill + floating panel) + classic Presets Manager + debug menu + dev console
+        PresetsWindow.Setup(context);
+        QuickPanel.Setup(context);
+        context.AddDebugCommand(Strings.T("dbg.quickpanel"), _ => { QuickPanel.OpenSmart(); return Strings.T("dbg.quickpanel.ok"); });
+        context.AddDebugCommand(Strings.T("dbg.presets"), _ => { PresetsWindow.Open(); return Strings.T("dbg.presets.ok"); });
+        ConsoleCommands.Register(context);
+
+        Log.Line($"{version} for Meitou (>=0.33.0), by PZA: look '{PixelPass.Settings.Look}', LUT '{PixelPass.Settings.Lut}', Tilt-Shift '{PixelPass.Settings.TiltShift}', "
             + $"Fisheye '{PixelPass.Settings.Fisheye}', Outline '{PixelPass.Settings.Outline}', Kuwahara '{PixelPass.Settings.Kuwahara}', "
             + $"N64 '{PixelPass.Settings.N64}', Toon '{PixelPass.Settings.Toon}' (Settings > Graphics > Post-FX)");
     }
@@ -120,6 +127,8 @@ public sealed class LooksMod : IMod
         }
         foreach (var (env, list, names) in new[] { ("PZA_LOOKS_KUWAHARA", nameof(LooksSettings.Kuwahara), Kuwaharas.Names),
                      ("PZA_LOOKS_N64", nameof(LooksSettings.N64), N64s.Names), ("PZA_LOOKS_TOON", nameof(LooksSettings.Toon), Toons.Names),
+                     ("PZA_LOOKS_HALATION", nameof(LooksSettings.Halation), Halations.Names),
+                     ("PZA_LOOKS_LUT", nameof(LooksSettings.Lut), Luts.Names),
                      ("PZA_LOOKS_NOIR", nameof(LooksSettings.Noir), Noirs.Names), ("PZA_LOOKS_HALFTONE", nameof(LooksSettings.Halftone), Halftones.Names),
                      ("PZA_LOOKS_SCREEN", nameof(LooksSettings.Screen), Screens.Names) })
         {

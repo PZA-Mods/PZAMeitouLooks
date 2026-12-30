@@ -31,11 +31,12 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
 $bin = Get-ChildItem (Join-Path $here "bin\Release") -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $stage = Join-Path $here "out\PZAPostFX"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-New-Item -ItemType Directory -Force $stage | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $stage "lang") | Out-Null
 Copy-Item (Join-Path $bin.FullName "PZALooks.Meitou.dll") $stage -Force
 Copy-Item (Join-Path $here "meitou.json") $stage -Force
 Copy-Item (Join-Path $here "toon.glsl") $stage -Force   # Toon on Meitou's lighting hook
 Copy-Item (Join-Path $here "surface.glsl") $stage -Force   # 0.8.0: Character-aware cel surface hook
+Copy-Item (Join-Path $here "lang\*.txt") (Join-Path $stage "lang") -Force
 
 # the data mod Meitou lists the folder by: an FCS mod file with no records, author PZA (same layout as PZA's other Meitou mods)
 function Write-FcsString([System.IO.BinaryWriter]$w, [string]$s) {
@@ -52,7 +53,7 @@ try {
 } finally { $w.Close() }
 
 Write-Host "staged $stage :"
-Get-ChildItem $stage | ForEach-Object { Write-Host ("  {0,-22} {1,8} bytes" -f $_.Name, $_.Length) }
+Get-ChildItem $stage -Recurse -File | ForEach-Object { Write-Host ("  {0,-28} {1,8} bytes" -f $_.FullName.Substring($stage.Length + 1), $_.Length) }
 
 if ($Check) {
     $runDir = if ($RunOn -ne "") { [System.IO.Path]::GetFullPath($RunOn) } else { $MeitouDir }

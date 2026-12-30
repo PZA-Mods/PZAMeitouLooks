@@ -11,7 +11,10 @@ namespace PZA.Looks.Meitou;
 public static class LooksApi
 {
     /// <summary>Bumped when a member changes meaning; a caller checks it is at least the version it was written for.</summary>
-    public const int Version = 6;   // 6 (0.6.3): + Letterbox names, getter and setter
+    public const int Version = 9;   // 9 (0.9.3): + Hold / Release / Held (transient overrides that never overwrite the player's saved settings)
+    // was 8   // 8 (0.9.0): + Halation names, getter and setter
+    // was 7   // 7 (0.9.0): + Lut names, getter and setter
+    // was 6   // 6 (0.6.3): + Letterbox names, getter and setter
     // was 5   // 5 (0.6.0): + Noir / Halftone / Screen / Combo names, getters and setters
     // was 4   // 4 (0.5.0): + Kuwahara / N64 / Toon names, getters and setters (Toon applies at the next start)
     // 2 (0.3.0): + FisheyeNames / Fisheye / SetFisheye; 3 (0.4.0): + OutlineNames / Outline / SetOutline,
@@ -70,7 +73,7 @@ public static class LooksApi
     /// Meitou's lighting shaders when they compile); <see cref="ToonRunning"/> is the one this game draws.</summary>
     public static string[] ToonNames => [.. Toons.Names];
     public static string Toon => PixelPass.Settings.Toon;
-    public static string ToonRunning => ToonLive.Active && !PixelPass.Bypass ? (LookValues.Toon(PixelPass.Settings)?.Name ?? Looks.Off) : Looks.Off;
+    public static string ToonRunning => ToonLive.Active && !PixelPass.Bypass ? (LookValues.Toon(PixelPass.Effective)?.Name ?? Looks.Off) : Looks.Off;
     public static bool SetToon(string name) => Set(nameof(LooksSettings.Toon), name, Toons.Names);
 
     /// <summary>Version 5: Off, every Noir's name and Custom.</summary>
@@ -87,6 +90,16 @@ public static class LooksApi
     public static string[] ScreenNames => [.. Screens.Names];
     public static string Screen => PixelPass.Settings.Screen;
     public static bool SetScreen(string name) => Set(nameof(LooksSettings.Screen), Screens.Current(name), Screens.Names);   // 0.8.1: old names too
+
+    /// <summary>Version 8: Off, every 35mm HDR Film Halation's name and Custom.</summary>
+    public static string[] HalationNames => [.. Halations.Names];
+    public static string Halation => PixelPass.Settings.Halation;
+    public static bool SetHalation(string name) => Set(nameof(LooksSettings.Halation), name, Halations.Names);
+
+    /// <summary>Version 7: Off, every Color LUT's name and Custom.</summary>
+    public static string[] LutNames => [.. Luts.Names];
+    public static string Lut => PixelPass.Settings.Lut;
+    public static bool SetLut(string name) => Set(nameof(LooksSettings.Lut), name, Luts.Names);
 
     /// <summary>Version 6: Off, every Letterbox's name (2.39:1, 2.00:1, 1.85:1, Soft) and Custom.</summary>
     public static string[] LetterboxNames => [.. Letterboxes.Names];
@@ -113,5 +126,81 @@ public static class LooksApi
             PixelPass.SyncEnabled();
         }
         return true;
+    }
+
+    static readonly List<(string Holder, string Key, string Name)> s_holds = [];
+
+    /// <summary>Version 9: True while any mod holds a transient look override.</summary>
+    public static bool Held => s_holds.Count > 0;
+
+    /// <summary>Version 9: Temporarily overrides an effect list (e.g. "Look", "TiltShift", "Lut", "Combo") for <paramref name="holder"/>
+    /// without mutating Meitou's settings group or writing the player's settings file. Call <see cref="Release"/> to restore.</summary>
+    public static bool Hold(string holder, string key, string name)
+    {
+        if (string.IsNullOrWhiteSpace(holder) || string.IsNullOrWhiteSpace(key)) return false;
+        string normalized = key == nameof(LooksSettings.Screen) ? Screens.Current(name) : name;
+        string[]? allowed = AllowedFor(key);
+        if (allowed is null || !allowed.Contains(normalized, StringComparer.Ordinal)) return false;
+        s_holds.RemoveAll(h => string.Equals(h.Holder, holder, StringComparison.Ordinal) && string.Equals(h.Key, key, StringComparison.Ordinal));
+        s_holds.Add((holder, key, normalized));
+        RefreshHolds();
+        return true;
+    }
+
+    /// <summary>Version 9: Releases every transient override held by <paramref name="holder"/> and restores the player's settings.</summary>
+    public static void Release(string holder)
+    {
+        if (string.IsNullOrWhiteSpace(holder)) return;
+        if (s_holds.RemoveAll(h => string.Equals(h.Holder, holder, StringComparison.Ordinal)) > 0)
+            RefreshHolds();
+    }
+
+    /// <summary>Rebuilds the effective settings from the player's saved settings plus any active holds.</summary>
+    internal static void RefreshHolds()
+    {
+        if (s_holds.Count == 0)
+        {
+            PixelPass.SetHeld(null);
+            MeitouLetterbox.Sync(PixelPass.Settings);
+            ToonLive.Sync(PixelPass.Settings);
+            return;
+        }
+        var copy = CloneSettings(PixelPass.Settings);
+        foreach (var (_, key, name) in s_holds)
+        {
+            typeof(LooksSettings).GetProperty(key)?.SetValue(copy, name);
+            LookValues.OnChanged(null, copy, key);
+        }
+        PixelPass.SetHeld(copy);
+        MeitouLetterbox.Sync(copy);
+        ToonLive.Sync(copy);
+    }
+
+    static string[]? AllowedFor(string key) => key switch
+    {
+        nameof(LooksSettings.Look) => Looks.Names,
+        nameof(LooksSettings.TiltShift) => Tilts.Names,
+        nameof(LooksSettings.Fisheye) => Fisheyes.Names,
+        nameof(LooksSettings.Outline) => Outlines.Names,
+        nameof(LooksSettings.Kuwahara) => Kuwaharas.Names,
+        nameof(LooksSettings.N64) => N64s.Names,
+        nameof(LooksSettings.Toon) => Toons.Names,
+        nameof(LooksSettings.Noir) => Noirs.Names,
+        nameof(LooksSettings.Halftone) => Halftones.Names,
+        nameof(LooksSettings.Screen) => Screens.Names,
+        nameof(LooksSettings.Halation) => Halations.Names,
+        nameof(LooksSettings.Lut) => Luts.Names,
+        nameof(LooksSettings.Letterbox) => Letterboxes.Names,
+        nameof(LooksSettings.Combo) => Combos.Names,
+        _ => null,
+    };
+
+    static LooksSettings CloneSettings(LooksSettings src)
+    {
+        var dst = new LooksSettings();
+        foreach (var p in typeof(LooksSettings).GetProperties())
+            if (p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
+                p.SetValue(dst, p.GetValue(src));
+        return dst;
     }
 }

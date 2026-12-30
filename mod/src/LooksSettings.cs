@@ -11,7 +11,64 @@ namespace PZA.Looks.Meitou;
 
 public sealed class LooksSettings
 {
-    // ---- Pixel look ------------------------------------------------------------------------------------------------------------------------
+    // ---- Quick Panel, Presets & Compare (0.9.0: right at the top of Settings > Graphics > Post-FX, zero scrolling) -------------------------
+    /// <summary>0.8.0 / 0.9.0: real Action button that opens the native Meitou UI Quick-Panel (or classic Presets Manager in Faithful UI).</summary>
+    [Setting(Strings.En.PresetsLabel, Hint = Strings.En.PresetsHint, Tab = GraphicsTab.PostFx, Button = "Open")]
+    public Action OpenPresets => QuickPanel.OpenSmart;
+
+    /// <summary>Compare: the left half of the screen as Meitou draws it, the right half with the look.</summary>
+    [Setting(Strings.En.SplitLabel, Hint = Strings.En.SplitHint, Tab = GraphicsTab.PostFx)]
+    public bool Split { get; set; }
+
+    // ---- Outline (0.4.0 / 0.7.0 / 0.9.0: right at the top of Post-FX, zero scrolling) ------------------------------------------------------
+    /// <summary>0.4.0 / 0.7.0: PZA Outline, first in the chain (on the scene as Meitou draws it, before Tilt-Shift, Fisheye and the look). Off = none.</summary>
+    [Setting(Strings.En.OutlineLabel, Hint = Strings.En.OutlineHint, Options = ["Off", "PZA Outline", "PZA Outline - Ink", "PZA Outline - Soft",
+        "PZA Outline - Tilt-Shift", "PZA Outline - Stylized", "PZA Outline - Fine", "PZA Outline - Bold", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
+    public string Outline { get; set; } = "Off";
+
+    public bool OutlineOn => Outline != Looks.Off;
+
+    [Setting(Strings.En.OlDepth, Hint = Strings.En.OlDepthHint, Min = 0.0005, Max = 0.05, Step = 0.0005, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlDepth { get; set; } = 0.003f;
+
+    [Setting(Strings.En.OlNormal, Hint = Strings.En.OlNormalHint, Min = 0, Max = 2, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlNormal { get; set; } = 0.8f;
+
+    [Setting(Strings.En.OlThickness, Hint = Strings.En.OlThicknessHint, Min = 0.5, Max = 4, Step = 0.25, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlThickness { get; set; } = 1f;
+
+    /// <summary>0.7.6: the line width counts 1080p pixels and grows with the screen (2 pixels at 4K for 1). Not an Ol* key: turning it does
+    /// not make the Outline list Custom (it is the player's screen, not the look).</summary>
+    [Setting(Strings.En.OutlineScale, Hint = Strings.En.OutlineScaleHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx)]
+    public bool OutlineScale { get; set; } = true;
+
+    [Setting(Strings.En.Strength, Hint = Strings.En.OlStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlStrength { get; set; } = 0.8f;
+
+    [Setting(Strings.En.OlRed, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlRed { get; set; }
+
+    [Setting(Strings.En.OlGreen, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlGreen { get; set; }
+
+    [Setting(Strings.En.OlBlue, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlBlue { get; set; }
+
+    [Setting(Strings.En.OlMaxDepth, Hint = Strings.En.OlMaxDepthHint, Min = 0.01, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlMaxDepth { get; set; } = 0.5f;
+
+    /// <summary>0.7.6: lines on thin things (grass, twigs) at this share of the strength.</summary>
+    [Setting(Strings.En.OlThin, Hint = Strings.En.OlThinHint, Min = 0, Max = 1, Step = 0.05, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float OlThin { get; set; } = 0.4f;
+
+    /// <summary>0.7.6: anti-aliased lines (the four nearest depth pixels, bilinear). Not an Ol* key: the player's choice, not the look's.</summary>
+    [Setting(Strings.En.OutlineSmooth, Hint = Strings.En.OutlineSmoothHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public bool OutlineSmooth { get; set; } = true;
+
+    [Setting(Strings.En.OlDebug, Hint = Strings.En.OlDebugHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public bool OlDebug { get; set; }
+
+    // ---- Retro / Pixel look ----------------------------------------------------------------------------------------------------------------
     /// <summary>The look (Off = Meitou's picture untouched; Custom = the sliders as they are).</summary>
     [Setting(Strings.En.LookLabel, Hint = Strings.En.LookHint, Options = ["Off", "PZA Pixel - 1", "PZA Pixel - 2", "PZA Pixel - 3",
         "PZA Pixel - 1 Night", "PZA - PS1 Main", "PZA PS1 - Standard",
@@ -33,6 +90,9 @@ public sealed class LooksSettings
 
     [Setting(Strings.En.PxDither, Hint = Strings.En.PxDitherHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.PixelGroup, VisibleWhen = nameof(PixelOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float PxDither { get; set; } = 0.6f;
+
+    [Setting(Strings.En.PxDitherMode, Hint = Strings.En.PxDitherModeHint, Options = ["Bayer 4x4", "Bayer 8x8", "IGN", "Blue Noise"], SubGroup = Strings.En.PixelGroup, VisibleWhen = nameof(PixelOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public string PxDitherMode { get; set; } = "Bayer 4x4";
 
     [Setting(Strings.En.PxContrast, Hint = Strings.En.PxContrastHint, Min = 0.5, Max = 2, Step = 0.01, SubGroup = Strings.En.PixelGroup, VisibleWhen = nameof(PixelOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float PxContrast { get; set; } = 1.15f;
@@ -120,58 +180,10 @@ public sealed class LooksSettings
     [Setting(Strings.En.FeEdgeDark, Hint = Strings.En.FeEdgeDarkHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.FisheyeGroup, VisibleWhen = nameof(FisheyeOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float FeEdgeDark { get; set; } = 0.25f;
 
-    // ---- Outline (0.4.0 / 0.7.0) -----------------------------------------------------------------------------------------------------------
-    /// <summary>0.4.0 / 0.7.0: PZA Outline, first in the chain (on the scene as Meitou draws it, before Tilt-Shift, Fisheye and the look). Off = none.</summary>
-    [Setting(Strings.En.OutlineLabel, Hint = Strings.En.OutlineHint, Options = ["Off", "PZA Outline", "PZA Outline - Ink", "PZA Outline - Soft",
-        "PZA Outline - Tilt-Shift", "PZA Outline - Stylized", "PZA Outline - Fine", "PZA Outline - Bold", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
-    public string Outline { get; set; } = "Off";
-
-    public bool OutlineOn => Outline != Looks.Off;
-
-    [Setting(Strings.En.OlDepth, Hint = Strings.En.OlDepthHint, Min = 0.0005, Max = 0.05, Step = 0.0005, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlDepth { get; set; } = 0.003f;
-
-    [Setting(Strings.En.OlNormal, Hint = Strings.En.OlNormalHint, Min = 0, Max = 2, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlNormal { get; set; } = 0.8f;
-
-    [Setting(Strings.En.OlThickness, Hint = Strings.En.OlThicknessHint, Min = 0.5, Max = 4, Step = 0.25, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlThickness { get; set; } = 1f;
-
-    /// <summary>0.7.6: the line width counts 1080p pixels and grows with the screen (2 pixels at 4K for 1). Not an Ol* key: turning it does
-    /// not make the Outline list Custom (it is the player's screen, not the look).</summary>
-    [Setting(Strings.En.OutlineScale, Hint = Strings.En.OutlineScaleHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx)]
-    public bool OutlineScale { get; set; } = true;
-
-    [Setting(Strings.En.Strength, Hint = Strings.En.OlStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlStrength { get; set; } = 0.8f;
-
-    [Setting(Strings.En.OlRed, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlRed { get; set; }
-
-    [Setting(Strings.En.OlGreen, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlGreen { get; set; }
-
-    [Setting(Strings.En.OlBlue, Hint = Strings.En.OlColourHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlBlue { get; set; }
-
-    [Setting(Strings.En.OlMaxDepth, Hint = Strings.En.OlMaxDepthHint, Min = 0.01, Max = 1, Step = 0.01, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlMaxDepth { get; set; } = 0.5f;
-
-    /// <summary>0.7.6: lines on thin things (grass, twigs) at this share of the strength.</summary>
-    [Setting(Strings.En.OlThin, Hint = Strings.En.OlThinHint, Min = 0, Max = 1, Step = 0.05, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public float OlThin { get; set; } = 0.4f;
-
-    /// <summary>0.7.6: anti-aliased lines (the four nearest depth pixels, bilinear). Not an Ol* key: the player's choice, not the look's.</summary>
-    [Setting(Strings.En.OutlineSmooth, Hint = Strings.En.OutlineSmoothHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public bool OutlineSmooth { get; set; } = true;
-
-    [Setting(Strings.En.OlDebug, Hint = Strings.En.OlDebugHint, SubGroup = Strings.En.OutlineGroup, VisibleWhen = nameof(OutlineOn), Tab = GraphicsTab.PostFx, Look = true)]
-    public bool OlDebug { get; set; }
-
     // ---- Kuwahara (0.5.0) ----
     /// <summary>0.5.0: PZA Kuwahara, the painted look (non-linear smoothing that keeps edges). Off = none.</summary>
     [Setting(Strings.En.KuwaharaLabel, Hint = Strings.En.KuwaharaHint, Options = ["Off", "PZA Kuwahara - Default", "PZA Kuwahara - Painted Miniature",
-        "PZA Kuwahara - Soft", "PZA Kuwahara - Heavy", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
+        "PZA Kuwahara - Soft", "PZA Kuwahara - Heavy", "PZA Kuwahara - Anisotropic", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
     public string Kuwahara { get; set; } = "Off";
 
     public bool KuwaharaOn => Kuwahara != Looks.Off;
@@ -181,6 +193,9 @@ public sealed class LooksSettings
 
     [Setting(Strings.En.KwSharpness, Hint = Strings.En.KwSharpnessHint, Min = 1, Max = 16, Step = 0.5, SubGroup = Strings.En.KwGroup, VisibleWhen = nameof(KuwaharaOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float KwSharpness { get; set; } = 10f;
+
+    [Setting(Strings.En.KwAnisotropy, Hint = Strings.En.KwAnisotropyHint, Min = 0, Max = 1, Step = 0.05, SubGroup = Strings.En.KwGroup, VisibleWhen = nameof(KuwaharaOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float KwAnisotropy { get; set; } = 0f;
 
     [Setting(Strings.En.Strength, Hint = Strings.En.KwStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.KwGroup, VisibleWhen = nameof(KuwaharaOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float KwStrength { get; set; } = 1f;
@@ -292,6 +307,52 @@ public sealed class LooksSettings
         "PZA Combo - Diorama", "PZA Combo - Film Noir", "PZA Combo - Comic Book", "PZA Combo - Handheld", "PZA Combo - Found Footage", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
     public string Combo { get; set; } = "Off";
 
+    // ---- 35mm HDR Film Halation (0.9.0) ----
+    [Setting(Strings.En.HalationLabel, Hint = Strings.En.HalationHint, Options = ["Off", "PZA Halation - 35mm Subtle",
+        "PZA Halation - CineStill 800T", "PZA Halation - Dreamy Anamorphic", "PZA Halation - Desert Sun", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
+    public string Halation { get; set; } = "Off";
+
+    public bool HalationOn => Halation != Looks.Off;
+
+    [Setting(Strings.En.HlThreshold, Hint = Strings.En.HlThresholdHint, Min = 0.2, Max = 4, Step = 0.05, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlThreshold { get; set; } = 1.15f;
+
+    [Setting(Strings.En.HlRadius, Hint = Strings.En.HlRadiusHint, Min = 4, Max = 40, Step = 1, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlRadius { get; set; } = 16f;
+
+    [Setting(Strings.En.HlRed, Hint = Strings.En.HlTintHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlRed { get; set; } = 1f;
+
+    [Setting(Strings.En.HlGreen, Hint = Strings.En.HlTintHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlGreen { get; set; } = 0.24f;
+
+    [Setting(Strings.En.HlBlue, Hint = Strings.En.HlTintHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlBlue { get; set; } = 0.04f;
+
+    [Setting(Strings.En.Strength, Hint = Strings.En.HlStrengthHint, Min = 0, Max = 2, Step = 0.05, SubGroup = Strings.En.HlGroup, VisibleWhen = nameof(HalationOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float HlStrength { get; set; } = 0.55f;
+
+    // ---- Color LUT (0.9.0) ----
+    [Setting(Strings.En.LutLabel, Hint = Strings.En.LutHint, Options = ["Off", "PZA LUT - Kodak Desert", "PZA LUT - Bleach Bypass",
+        "PZA LUT - Technicolor 2-Strip", "PZA LUT - Stalker Overcast", "PZA LUT - Cyberpunk Neon", "PZA LUT - Fuji Velvia",
+        "PZA LUT - Amber Night", "PZA LUT - Thermal", "PZA LUT - Custom (.png)", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
+    public string Lut { get; set; } = "Off";
+
+    public bool LutOn => Lut != Looks.Off;
+
+    [Setting(Strings.En.LtPreset, Hint = Strings.En.LtPresetHint, Options = ["Kodak Desert", "Bleach Bypass", "Technicolor 2-Strip",
+        "Stalker Overcast", "Cyberpunk Neon", "Fuji Velvia", "Amber Night", "Thermal", "Custom (.png)"], SubGroup = Strings.En.LtGroup, VisibleWhen = nameof(LutOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public string LtPreset { get; set; } = "Kodak Desert";
+
+    [Setting(Strings.En.LtTemp, Hint = Strings.En.LtTempHint, Min = -1, Max = 1, Step = 0.02, SubGroup = Strings.En.LtGroup, VisibleWhen = nameof(LutOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float LtTemp { get; set; } = 0f;
+
+    [Setting(Strings.En.LtSat, Hint = Strings.En.LtSatHint, Min = 0, Max = 2, Step = 0.02, SubGroup = Strings.En.LtGroup, VisibleWhen = nameof(LutOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float LtSat { get; set; } = 1f;
+
+    [Setting(Strings.En.Strength, Hint = Strings.En.LtStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.LtGroup, VisibleWhen = nameof(LutOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float LtStrength { get; set; } = 1f;
+
     // ---- Noir (0.6.0) ----
     [Setting(Strings.En.NoirLabel, Hint = Strings.En.NoirHint, Options = ["Off", "PZA Noir - Default", "PZA Noir - Sin City", "PZA Noir - Silver Screen", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
     public string Noir { get; set; } = "Off";
@@ -362,8 +423,8 @@ public sealed class LooksSettings
     public float HtStrength { get; set; } = 0.9f;
 
     // ---- Screen (0.6.0) ----
-    [Setting(Strings.En.ScreenLabel, Hint = Strings.En.ScreenHint, Options = ["Off", "PZA Screen - Default", "PZA Screen - Chromatic Aberration",
-        "PZA Screen - Chromatic Aberration Strong", "PZA Screen - VHS", "PZA Screen - VHS Worn", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
+    [Setting(Strings.En.ScreenLabel, Hint = Strings.En.ScreenHint, Options = ["Off", "PZA Screen - Default", "PZA Screen - CRT Phosphor",
+        "PZA Screen - Chromatic Aberration", "PZA Screen - Chromatic Aberration Strong", "PZA Screen - VHS", "PZA Screen - VHS Worn", "Custom"], Tab = GraphicsTab.PostFx, Look = true)]
     public string Screen { get; set; } = "Off";
 
     public bool ScreenOn => Screen != Looks.Off;
@@ -391,6 +452,9 @@ public sealed class LooksSettings
 
     [Setting(Strings.En.ScSoften, Hint = Strings.En.ScSoftenHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.ScGroup, VisibleWhen = nameof(ScreenOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float ScSoften { get; set; } = 0.15f;
+
+    [Setting(Strings.En.ScPhosphor, Hint = Strings.En.ScPhosphorHint, Min = 0, Max = 1, Step = 0.05, SubGroup = Strings.En.ScGroup, VisibleWhen = nameof(ScreenOn), Tab = GraphicsTab.PostFx, Look = true)]
+    public float ScPhosphor { get; set; } = 0f;
 
     [Setting(Strings.En.Strength, Hint = Strings.En.ScStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.ScGroup, VisibleWhen = nameof(ScreenOn), Tab = GraphicsTab.PostFx, Look = true)]
     public float ScStrength { get; set; } = 1f;
@@ -422,246 +486,8 @@ public sealed class LooksSettings
     [Setting(Strings.En.Strength, Hint = Strings.En.LbStrengthHint, Min = 0, Max = 1, Step = 0.01, SubGroup = Strings.En.LbGroup, VisibleWhen = nameof(LbOwnBars), Tab = GraphicsTab.PostFx, Look = true)]
     public float LbStrength { get; set; } = 1f;
 
-    // ---- Compare & Presets -----------------------------------------------------------------------------------------------------------------
-    /// <summary>Compare: the left half of the screen as Meitou draws it, the right half with the look.</summary>
-    [Setting(Strings.En.SplitLabel, Hint = Strings.En.SplitHint, Tab = GraphicsTab.PostFx)]
-    public bool Split { get; set; }
-
-    /// <summary>0.8.0: real Action button (ModSettingKind.Action) that opens the named Preset Manager window.</summary>
-    [Setting(Strings.En.PresetsLabel, Hint = Strings.En.PresetsHint, Tab = GraphicsTab.PostFx, Button = "Open")]
-    public Action OpenPresets => PresetsWindow.Open;
+    /// <summary>auto = the game's language.</summary>
+    [Setting(Strings.En.LangLabel, Hint = Strings.En.LangHint, Options = ["auto", "en", "ru", "zh", "ja"], Tab = GraphicsTab.PostFx)]
+    public string Language { get; set; } = "auto";
 }
 
-static class Strings
-{
-    public static class En
-    {
-        public const string LookLabel = "Look";
-        public const string LookHint = "PZA's looks from Dust, by name. Off leaves Meitou's picture as it is; Custom keeps your own slider values. Picking a look fills the Pixel look sliders below. Menus and text stay sharp.";
-        public const string TiltLabel = "Tilt-Shift";
-        public const string TiltHint = "A real tilt-shift from depth: the character the camera follows stays sharp from feet to head, nearer and farther things blur like a miniature photo. Miniature = a wide sharp band, HD-2D and Diorama = a narrow one. Picking one fills the Tilt-Shift sliders below.";
-        public const string FisheyeLabel = "Fisheye";
-        public const string FisheyeHint = "Bends the view like a fisheye lens. Fisheye fills the whole screen; Round shows everything across with black corners, like a real round fisheye. Pairs with PZA's Camera's 0.5x lens.";
-        public const string OutlineLabel = "Outline";
-        public const string OutlineHint = "Draws lines round characters, buildings and creases from the scene's depth and normals, matching Dust's Outline. PZA Outline = Ultra preset, Ink = thick and dark, Soft = faint, Tilt-Shift = for Tilt-Shift, Stylized = lighter creases, Fine = thin lines, Bold = thick lines. Picking one fills the Outline sliders below.";
-        public const string KuwaharaLabel = "Kuwahara";
-        public const string KuwaharaHint = "A painted look: smooths areas into strokes while keeping edges sharp (non-linear smoothing). Default = plain strokes; Painted Miniature = the Dust preset; Heavy = big strokes (costs more). Picking one fills the Kuwahara sliders below.";
-        public const string KwGroup = "Kuwahara";
-        public const string KwRadius = "Brush size";
-        public const string KwRadiusHint = "How big the strokes are, in pixels at 1080 lines.";
-        public const string KwSharpness = "Edge keeping";
-        public const string KwSharpnessHint = "How firmly edges stay sharp (higher = crisper edges, flatter areas).";
-        public const string KwStrengthHint = "Mixes the painted picture with Meitou's (1 = fully painted).";
-        public const string N64Label = "N64";
-        public const string N64Hint = "The Nintendo 64's short draw distance: far things fade into fog in the scene's own colour, and colours get a little stronger. Default = fog you see in ordinary views, sky clear; Soft 240 = the Dust preset. Picking one fills the N64 sliders below.";
-        public const string NfGroup = "N64";
-        public const string NfFogStart = "Fog start";
-        public const string NfFogStartHint = "Where the fog begins (0 = at the camera, 1 = the far horizon).";
-        public const string NfFogEnd = "Fog end";
-        public const string NfFogEndHint = "Where the fog is full (0 = at the camera, 1 = the far horizon).";
-        public const string NfFogAmount = "Fog amount";
-        public const string NfFogAmountHint = "How thick the fog is at its end (1 = the fog colour alone).";
-        public const string NfFogSky = "Fog the sky";
-        public const string NfFogSkyHint = "The sky takes the fog too (the N64 look), or keeps its own colour.";
-        public const string NfTintR = "Fog red";
-        public const string NfTintG = "Fog green";
-        public const string NfTintB = "Fog blue";
-        public const string NfTintHint = "Tints the fog (1, 1, 1 = the scene's own average colour).";
-        public const string NfSaturation = "Colour strength";
-        public const string NfSaturationHint = "Saturation (1 = unchanged).";
-        public const string NfStrengthHint = "Mixes the N64 look with Meitou's picture (1 = the full look).";
-        public const string ToonLabel = "Toon";
-        public const string ToonHint = "Cartoon lighting: the light falls into flat bands with a tinted shadow and rim, live inside Meitou's lighting. Default = plain bands; Kenshi = the Dust preset.";
-        public const string ToonCharPop = "Character cel pop";
-        public const string ToonCharPopHint = "Uses Meitou's CharacterSurface hook to soften glossy glare and boost character colour pop so characters read cleanly against painted or outlined worlds.";
-        public const string TnGroup = "Toon";
-        public const string TnStrengthHint = "Mixes the toon light with Meitou's (1 = full toon).";
-        public const string TnAutoLight = "Follow the sun";
-        public const string TnAutoLightHint = "The bands follow the sun's own strength, so dawn and noon both band well (off: a fixed light reference).";
-        public const string TnLightRef = "Light reference";
-        public const string TnLightRefHint = "The light that counts as full, when Follow the sun is off.";
-        public const string TnShadowEdge = "Shadow edge";
-        public const string TnShadowEdgeHint = "Below this share of the full light, a surface is in the shadow band.";
-        public const string TnHighEdge = "Highlight edge";
-        public const string TnHighEdgeHint = "Above this share of the full light, a surface is in the lit band.";
-        public const string TnSoftness = "Band softness";
-        public const string TnSoftnessHint = "How soft the steps between bands are (0 = hard cel edges).";
-        public const string TnShadowLevel = "Shadow level";
-        public const string TnMidLevel = "Mid level";
-        public const string TnLitLevel = "Lit level";
-        public const string TnLevelHint = "The brightness of that band (the lit level is the full light).";
-        public const string TnTintR = "Shadow red";
-        public const string TnTintG = "Shadow green";
-        public const string TnTintB = "Shadow blue";
-        public const string TnTintHint = "The shadow band's tint colour.";
-        public const string TnTintAmount = "Shadow tint";
-        public const string TnTintAmountHint = "How much the shadow band takes the tint.";
-        public const string TnRim = "Rim light";
-        public const string TnRimHint = "A light along silhouettes, like a cartoon's rim.";
-        public const string TnRimR = "Rim red";
-        public const string TnRimG = "Rim green";
-        public const string TnRimB = "Rim blue";
-        public const string TnRimColourHint = "The rim light's colour.";
-        public const string TnSaturation = "Colour strength";
-        public const string TnSaturationHint = "Saturation of the surfaces' own colours (1 = unchanged).";
-        public const string ComboLabel = "Combo";
-        public const string ComboHint = "One pick for several effects at once (PZA's Dust combos and new ones). Changing any effect afterwards shows Custom here; picking Off turns every effect off. Combos with Toon: Toon switches live on Meitou 0.24.1+, at the next start on older Meitou.";
-        public const string NoirLabel = "Film noir";
-        public const string NoirHint = "Hard black and white: deep blacks, a silver tint, darker edges. Sin City keeps one colour (red). Pairs with Meitou's own film grain and vignette (Settings > Graphics).";
-        public const string NrGroup = "Film noir";
-        public const string NrContrast = "Contrast";
-        public const string NrContrastHint = "Black-and-white contrast (1 = as it is).";
-        public const string NrCrush = "Black crush";
-        public const string NrCrushHint = "How much of the dark end turns pure black.";
-        public const string NrTintR = "Tint red";
-        public const string NrTintG = "Tint green";
-        public const string NrTintB = "Tint blue";
-        public const string NrTintHint = "The black and white's tint colour (silver blue, warm print...).";
-        public const string NrTintAmount = "Tint amount";
-        public const string NrTintAmountHint = "How much of the tint colour shows.";
-        public const string NrKeep = "Keep colour";
-        public const string NrKeepHint = "One colour that stays in colour (Sin City's red).";
-        public const string NrKeepAmount = "Keep amount";
-        public const string NrKeepAmountHint = "How strongly the kept colour shows.";
-        public const string NrEdge = "Edge darkening";
-        public const string NrEdgeHint = "Darker corners, like an old film print.";
-        public const string NrStrengthHint = "Mixes the noir with Meitou's picture (1 = full noir).";
-        public const string HalftoneLabel = "Halftone";
-        public const string HalftoneHint = "Printed dots like a comic book or newspaper. Default = ink dots in the shadows; Newspaper = every tone as dots on paper; Pop Art = cyan, magenta and yellow dots.";
-        public const string HtGroup = "Halftone";
-        public const string HtDotSize = "Dot size";
-        public const string HtDotSizeHint = "Dot spacing in pixels at 1080 lines.";
-        public const string HtAngle = "Screen angle";
-        public const string HtAngleHint = "The angle of the dot rows, in degrees.";
-        public const string HtThreshold = "Shadow start";
-        public const string HtThresholdHint = "Where the dots start: low = only the darkest shadows, 1 = every tone.";
-        public const string HtPaper = "Paper";
-        public const string HtPaperHint = "0 = the picture shows between the dots, 1 = flat paper.";
-        public const string HtInkR = "Ink red";
-        public const string HtInkG = "Ink green";
-        public const string HtInkB = "Ink blue";
-        public const string HtInkHint = "The ink colour of single-colour dots.";
-        public const string HtColour = "Colour dots";
-        public const string HtColourHint = "Cyan, magenta and yellow dots instead of one ink.";
-        public const string HtStrengthHint = "Mixes the dots with Meitou's picture (1 = full).";
-        public const string ScreenLabel = "Screen";
-        public const string ScreenHint = "The screen itself, drawn over everything: Default = an old CRT's wiggle; Chromatic Aberration = red and blue split at the edges (Strong = a little more); VHS and VHS Worn = tape.";
-        public const string ScGroup = "Screen";
-        public const string ScFringe = "Chromatic aberration";
-        public const string ScFringeHint = "Chromatic aberration: red and blue drift apart toward the edges. The presets use 0.002 (Strong 0.003); higher smears.";
-        public const string ScWobble = "Wobble";
-        public const string ScWobbleHint = "The lines wobble sideways like an old CRT.";
-        public const string ScRoll = "Roll";
-        public const string ScRollHint = "The picture drifts slowly up and down (vertical hold).";
-        public const string ScFlicker = "Flicker";
-        public const string ScFlickerHint = "The brightness flickers.";
-        public const string ScTracking = "Tracking";
-        public const string ScTrackingHint = "A torn band rolls down the picture, like a worn tape.";
-        public const string ScNoise = "Noise";
-        public const string ScNoiseHint = "Moving snow over the picture.";
-        public const string ScBleed = "Colour smear";
-        public const string ScBleedHint = "Colour smears sideways while the outlines stay sharp, like tape.";
-        public const string ScSoften = "Softness";
-        public const string ScSoftenHint = "A softer, blurrier picture.";
-        public const string ScStrengthHint = "Mixes the screen effect with Meitou's picture (1 = full).";
-        public const string SplitLabel = "Compare (left half without)";
-        public const string SplitHint = "Shows the left half of the screen without the looks, for a before / after.";
-        public const string PresetsLabel = "Presets manager";
-        public const string PresetsHint = "On opens the Preset Manager window as soon as you close Settings (it cannot sit on top of this menu): load the eight [PZA] presets, save, load and delete your own, or copy / import PZAFX1:... share codes. It stays On while the window is open; Off closes it.";
-
-        public const string Strength = "Strength";
-
-        public const string PixelGroup = "Pixel look";
-        public const string PxSize = "Pixel size";
-        public const string PxSizeHint = "Screen pixels per art pixel at 1080 lines (scaled with your screen height). Bigger = chunkier.";
-        public const string PxPalette = "Palette";
-        public const string PxPaletteHint = "Desert 16 = PZA's 16 desert colours; LEAF 2-bit = 4 shades; Full colour = every hue with fewer levels; PS1 15-bit, N64 16-bit, 8-bit 3-3-2 = those consoles' colour depths; Desert 8 / 32 / Night 16 = PZA's other desert palettes; Game Boy = its four greens.";
-        public const string PxLevels = "Levels";
-        public const string PxLevelsHint = "Steps per colour channel for the Full colour palette (fewer = more banding).";
-        public const string PxDither = "Dither";
-        public const string PxDitherHint = "How much the dither pattern mixes neighbouring colours (0 = flat bands).";
-        public const string PxContrast = "Contrast";
-        public const string PxContrastHint = "Contrast before the palette (1 = as Meitou draws it).";
-        public const string PxShadowLift = "Shadow lift";
-        public const string PxShadowLiftHint = "Brightens the darkest parts so night scenes keep detail.";
-        public const string PxLiftNight = "Lift only at night";
-        public const string PxLiftNightHint = "Fades the shadow lift out in daylight.";
-        public const string PxHighlightHold = "Highlight hold";
-        public const string PxHighlightHoldHint = "Keeps bright highlights from flattening into the palette's top colour.";
-        public const string PxScanlines = "Scanlines";
-        public const string PxScanlinesHint = "Dark lines between the rows, like a CRT television.";
-        public const string PxCrtSoft = "CRT softness";
-        public const string PxCrtSoftHint = "Blurs the pixel edges like a CRT's glow.";
-        public const string PxBleed = "Colour smear";
-        public const string PxBleedHint = "Smears colour sideways like a composite video cable.";
-        public const string PxSampling = "Sampling";
-        public const string PxSamplingHint = "Centre = each art pixel takes its centre's colour (crisp); Cell average = the average of its cell (smoother, less shimmer).";
-        public const string PxNative = "Native lines";
-        public const string PxNativeHint = "Locks the pixel size to an old console's line count (Off = use Pixel size).";
-        public const string PxKeepBlack = "Keep pure black";
-        public const string PxKeepBlackHint = "Desert 16 keeps true black as an extra colour (outlines and deep shadows stay black).";
-        public const string PxStrengthHint = "Mixes the look with Meitou's picture (1 = the full look).";
-
-        public const string TiltGroup = "Tilt-Shift";
-        public const string TsWidth = "Sharp band";
-        public const string TsWidthHint = "How deep the sharp zone round the character is, in screen heights.";
-        public const string TsFalloff = "Falloff";
-        public const string TsFalloffHint = "How quickly the blur grows outside the sharp band.";
-        public const string TsBlur = "Blur size";
-        public const string TsBlurHint = "The biggest blur, in pixels at 1080 lines.";
-        public const string TsTop = "Far blur";
-        public const string TsTopHint = "Blur on the far side of the sharp band.";
-        public const string TsBottom = "Near blur";
-        public const string TsBottomHint = "Blur on the near side of the sharp band.";
-        public const string TsUpright = "Upright";
-        public const string TsUprightHint = "1 = the sharp zone stands straight up (a character is sharp from feet to head, the miniature look); 0 = it faces the camera like a normal lens.";
-        public const string TsCentre = "Band centre (no camera point)";
-        public const string TsCentreHint = "Where the sharp band sits on screen (0 top, 1 bottom) when PZA's Camera does not give the character's point.";
-        public const string TsSaturation = "Saturation";
-        public const string TsSaturationHint = "Colour strength (1 = unchanged); miniatures look more saturated.";
-        public const string TsContrast = "Contrast";
-        public const string TsContrastHint = "Contrast (1 = unchanged).";
-        public const string TsStrengthHint = "How much of the blur is used (1 = all of it).";
-
-        public const string FisheyeGroup = "Fisheye";
-        public const string FeStrengthHint = "0 = the normal lens, 1 = a full fisheye.";
-        public const string FeFit = "Fit";
-        public const string FeFitHint = "Fill = the corners stay filled; Full width = round, with black corners.";
-        public const string FeEdgeDark = "Edge darkening";
-        public const string FeEdgeDarkHint = "Darkens toward the corners like a real fisheye lens.";
-
-        public const string OutlineGroup = "Outline";
-        public const string OlDepth = "Depth sensitivity";
-        public const string OlDepthHint = "Lines where the depth jumps (outlines round characters and buildings). Smaller = more lines.";
-        public const string OlNormal = "Crease sensitivity";
-        public const string OlNormalHint = "Lines where surfaces fold (roof edges, wall corners). Smaller = more lines; 0 = no crease lines.";
-        public const string OlThickness = "Thickness";
-        public const string OlThicknessHint = "Line width in pixels of a 1080p screen, in quarter steps (0.5 = a fine, lighter line; 4 = very bold). With 'Scale with screen' on, the same setting looks the same at 1440p and 4K.";
-        public const string OlThin = "Thin detail lines";
-        public const string OlThinHint = "How strong lines are on thin things such as grass blades, twigs and wires (1 = as strong as any line, 0 = none). Lower keeps foliage from turning into a black scribble; silhouettes of characters and buildings are not affected.";
-        public const string OutlineSmooth = "Smooth lines (anti-aliasing)";
-        public const string OutlineSmoothHint = "On: line sides are smoothed at your screen's resolution, so lines drawn from DLSS / FSR / a lower render scale have no stair steps. Off: crisp single-pixel lines (a little cheaper).";
-        public const string OutlineScale = "Scale with screen";
-        public const string OutlineScaleHint = "On: the line width grows with the screen, so 1 px at 1080p is 2 px at 4K and lines keep their look. Off: the width is in the screen's own pixels (very thin at 4K).";
-        public const string OlStrengthHint = "How dark the lines are (1 = the full line colour).";
-        public const string OlRed = "Line red";
-        public const string OlGreen = "Line green";
-        public const string OlBlue = "Line blue";
-        public const string OlColourHint = "The line colour (0, 0, 0 = black).";
-        public const string OlMaxDepth = "Line distance";
-        public const string OlMaxDepthHint = "How far away lines are drawn (0.5 = 2,500 units, 1 = 5,000 units), fading smoothly before the cutoff so distant mountains stay clean.";
-        public const string OlDebug = "Debug view";
-        public const string OlDebugHint = "Shows raw edge detection instead of the scene: red = depth edges, green = normal/crease edges (matching Dust's Debug View).";
-
-        public const string MeitouLookLabel = "Meitou look";
-        public const string MeitouLookHint = "Meitou's own picture settings, laid over yours while it is picked (never saved into Meitou's settings): Clean turns Meitou's vignette, film grain and depth of field off for the stylised looks; Realistic = hybrid tone map, grade, soft bloom, vignette and grain, light shafts; Cinematic = ACES, shallow depth of field, stronger vignette and grain; Film = heavy grain and vignette. Off gives your own settings back. Meitou 0.24.1 and newer.";
-        public const string LetterboxLabel = "Letterbox";
-        public const string LetterboxHint = "Cinema black bars at the chosen picture shape. On Meitou 0.24.1 and newer this drives Meitou's own Letterbox (no second set of bars; Off gives your Meitou Letterbox setting back); on older Meitou PZA draws the bars, last over every other look. Menus and text stay on top.";
-        public const string LbGroup = "Letterbox";
-        public const string LbAspect = "Aspect ratio";
-        public const string LbAspectHint = "Target frame ratio (2.39 = anamorphic cinema, 2.00 = Univisium, 1.85 = widescreen). Wider ratios add taller bars. Meitou's own Letterbox takes 1.33 to 2.76 (wider values are held at 2.76).";
-        public const string LbSoftness = "Edge softness";
-        public const string LbSoftnessHint = "Feathers the inner edge of the bars (0 = crisp cinema bars). Only on Meitou before 0.24.1, where PZA draws the bars.";
-        public const string LbStrengthHint = "Bar opacity (1 = solid black). Only on Meitou before 0.24.1, where PZA draws the bars.";
-    }
-}

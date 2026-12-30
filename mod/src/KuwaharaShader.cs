@@ -14,13 +14,46 @@ public static class KuwaharaShader
         out vec4 fragColour;
         uniform sampler2D uImage;
         uniform vec2 uViewport;
-        uniform float uRadius, uSharpness, uStrength;
+        uniform float uRadius, uSharpness, uStrength, uAnisotropy;
         uniform int uSplit;
 
         const int SECTORS = 8;
         const float ZETA = 0.33;
         // eta = (zeta + cos(pi / 8)) / sin(pi / 8)^2: a sector's window reaches 0 at its neighbours' centre lines
         const float ETA = (0.33 + 0.9238795) / (0.3826834 * 0.3826834);
+        const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+        float LumaCompressed(vec2 uv)
+        {
+            vec3 c = max(textureLod(uImage, uv, 0.0).rgb, vec3(0.0));
+            return dot(c / (1.0 + c), LUMA);
+        }
+
+        // Prototype #2 (Anisotropic Kuwahara, inspired by Maxime Heckel's "On Crafting Painterly Shaders" / Kyprianidis 2009):
+        // 3x3 Sobel structure tensor -> dominant edge tangent angle phi and local anisotropy A in [0, 1].
+        vec2 StructureTensor(vec2 uv, vec2 px)
+        {
+            float tl = LumaCompressed(uv + vec2(-px.x, -px.y));
+            float tc = LumaCompressed(uv + vec2(0.0,   -px.y));
+            float tr = LumaCompressed(uv + vec2( px.x, -px.y));
+            float ml = LumaCompressed(uv + vec2(-px.x,  0.0));
+            float mr = LumaCompressed(uv + vec2( px.x,  0.0));
+            float bl = LumaCompressed(uv + vec2(-px.x,  px.y));
+            float bc = LumaCompressed(uv + vec2(0.0,    px.y));
+            float br = LumaCompressed(uv + vec2( px.x,  px.y));
+            float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+            float gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+            float E = gx * gx;
+            float F = gx * gy;
+            float G = gy * gy;
+            float disc = sqrt(max((E - G) * (E - G) + 4.0 * F * F, 0.0));
+            float l1 = 0.5 * (E + G + disc);
+            float l2 = 0.5 * (E + G - disc);
+            // Tangent direction is perpendicular to gradient (gx, gy)
+            float phi = atan(gx, -gy);
+            float aniso = (l1 - l2) / max(l1 + l2 + 1e-4, 1e-4);
+            return vec2(phi, clamp(aniso, 0.0, 1.0));
+        }
 
         void main()
         {
@@ -29,12 +62,25 @@ public static class KuwaharaShader
             int reach = int(min(ceil(r), 4.0));            // taps per side; strided above 4 (0.5.0 tuning: the bigger Default brush, same cost)
             float stride = r / float(reach);
             vec2 px = 1.0 / uViewport;
+            float anisoAmt = clamp(uAnisotropy, 0.0, 1.0);
+            mat2 SR = mat2(1.0);
+            if (anisoAmt > 0.001)
+            {
+                vec2 ta = StructureTensor(vUv, px * max(1.0, stride * 0.75));
+                float aEff = ta.y * anisoAmt;
+                float cp = cos(ta.x), sp = sin(ta.x);
+                // Stretch along the edge tangent, compress across the edge
+                float sx = 1.0 / (1.0 + aEff);
+                float sy = 1.0 + aEff;
+                SR = mat2(sx * cp, -sy * sp, sx * sp, sy * cp);
+            }
             vec3 m[SECTORS]; vec3 mv[SECTORS]; vec3 s[SECTORS]; float w[SECTORS];
             for (int k = 0; k < SECTORS; ++k) { m[k] = vec3(0.0); mv[k] = vec3(0.0); s[k] = vec3(0.0); w[k] = 0.0; }
             for (int j = -reach; j <= reach; ++j)
             for (int i = -reach; i <= reach; ++i)
             {
-                vec2 d = vec2(float(i), float(j)) / float(reach);   // -1..1
+                vec2 raw = vec2(float(i), float(j)) / float(reach);   // -1..1
+                vec2 d = anisoAmt > 0.001 ? SR * raw : raw;
                 float d2 = dot(d, d);
                 if (d2 > 1.0) continue;
                 vec3 c = max(textureLod(uImage, vUv + vec2(float(i), float(j)) * stride * px, 0.0).rgb, vec3(0.0));
@@ -84,8 +130,20 @@ public static class KuwaharaMath
         return h * h;
     }
 
+    /// <summary>Structure tensor tangent angle and anisotropy [0, 1] from a 3x3 Sobel gradient (matches GLSL StructureTensor).</summary>
+    public static (double Phi, double Anisotropy) Tensor(double gx, double gy)
+    {
+        if (!double.IsFinite(gx) || !double.IsFinite(gy)) return (0, 0);
+        double e = gx * gx, f = gx * gy, g = gy * gy;
+        double disc = Math.Sqrt(Math.Max((e - g) * (e - g) + 4 * f * f, 0));
+        double l1 = 0.5 * (e + g + disc), l2 = 0.5 * (e + g - disc);
+        double phi = Math.Atan2(gx, -gy);
+        double aniso = (l1 - l2) / Math.Max(l1 + l2 + 1e-4, 1e-4);
+        return (phi, Math.Clamp(aniso, 0, 1));
+    }
+
     public static (double R, double G, double B) Filter(Func<int, int, (double R, double G, double B)> img, int x, int y, int w, int h,
-        double radius, double sharpness, double strength)
+        double radius, double sharpness, double strength, double anisotropy = 0)
     {
         (double R, double G, double B) At(int i, int j)
         {

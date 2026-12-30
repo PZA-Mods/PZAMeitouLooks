@@ -1,6 +1,8 @@
 // PZA's Post-FX for Meitou (0.8.0). Author: PZA. Licence: GPLv3 or later.
 // Named Preset Manager window registered natively via Meitou 0.25.0's ModContext.AddWindow + ModContext.Interface (no Harmony UI hooks).
 // Saves, loads, overwrites, and deletes presets in <mod folder>\presets\, and generates/imports compact PZAFX1:... share codes for Discord.
+using System.Globalization;
+using System.Text;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -18,9 +20,9 @@ public static class PresetsWindow
     static int s_selected = -1;
     static string s_name = "";
     static string s_share = "";
-    static string s_status = "Type a name and click Save, or pick a saved preset to Load.";
+    static string? s_status;
 
-    public static string LayoutXml() => L.Doc(L.Window("Root", "PZA'S POST-FX PRESETS", 0.31, 0.14, 0.38, 0.68,
+    public static string LayoutXml() => L.Doc(L.Window("Root", Strings.T("win.title"), 0.31, 0.14, 0.38, 0.68,
         L.Tabs("Tabs", 0.03, 0.02, 0.94, 0.96,
             ("TabPresets", [
                 L.Text("lbName", 0.03, 0.01, 0.94, 0.05),
@@ -88,49 +90,77 @@ public static class PresetsWindow
         if (hasSel && !builtIn) Enable(b, "Delete");
         else b.Disabled.Add("Delete");
 
-        b.Text["Root"] = "PZA'S POST-FX PRESETS";
-        b.Text["Tabs@tab0"] = "PRESETS";
-        b.Text["Tabs@tab1"] = "HELP";
-        b.Text["lbName"] = "Preset name (saves all active Post-FX settings & sliders):";
+        b.Text["Root"] = Strings.T("win.title");
+        b.Text["Tabs@tab0"] = Strings.T("win.tab.presets");
+        b.Text["Tabs@tab1"] = Strings.T("win.tab.help");
+        b.Text["lbName"] = Strings.T("win.lbl.name");
         b.Text["edName"] = s_name;
-        b.Text["Save"] = "Save";
-        b.Text["lbList"] = $"Presets ({s_presets.Count}; [PZA] = recommended, built in) — double-click to load:";
+        b.Text["Save"] = Strings.T("win.btn.save");
+        b.Text["lbList"] = Strings.TF("win.lbl.list", s_presets.Count.ToString(CultureInfo.InvariantCulture));
         b.Lists["lstPresets"] = s_presets.Select((p, i) => new UiListItem(i.ToString(), p.Name)).ToList();
         if (s_selected >= 0) b.SelectedItems["lstPresets"] = s_selected;
-        b.Text["Load"] = "Load";
-        b.Text["Share"] = "Share code";
-        b.Text["Delete"] = "Delete";
-        b.Text["lbShare"] = "Share code (PZAFX1:...) — click Share code to export, or paste & Import:";
+        b.Text["Load"] = Strings.T("win.btn.load");
+        b.Text["Share"] = Strings.T("win.btn.share");
+        b.Text["Delete"] = Strings.T("win.btn.delete");
+        b.Text["lbShare"] = Strings.T("win.lbl.share");
         b.Text["edShare"] = s_share;
-        b.Text["Import"] = "Import";
-        b.Text["lbStatus"] = s_status;
-        b.Lists["lstHelp"] = WrapHelp(
-            "SAVING PRESETS\nType a name in the top box and click Save. Every Post-FX effect and slider (Outline, Pixel Art, Tilt-Shift, Kuwahara, N64, Toon, Noir, Halftone, Screen, Meitou Look) is saved to mods\\PZAPostFX\\presets\\<name>.json. Saving with an existing name overwrites it.\n\n"
-            + "LOADING & DELETING\nClick a preset in the list and press Load (or double-click it). All sliders in Settings > Graphics > Post-FX update immediately, including live Toon and Character cel pop.\n\n"
-            + "SHARING ON DISCORD & MEITOU LOOK PRESETS\nPost-FX settings participate directly in Meitou's native Look Presets and LookBar share codes! You can also click 'Share code' here to copy a compact PZAFX1:... code for Post-FX alone, or paste & Import someone else's code.\n\n"
-            + "RECOMMENDED PRESETS\nThe [PZA] presets at the top ship with the mod: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1 and 16-Bit Miniature. Load one to try it; save under your own name to keep changes.\n\n"
-            + "CONSOLE COMMANDS\nOpen the dev console and run 'postfx' (status), 'postfx preset <name>', 'postfx off', 'postfx on', 'postfx split', or 'postfx share'.\n\n"
-            + "OPENING THIS WINDOW\nClick 'Open' next to 'Presets manager' in Settings > Graphics > Post-FX, or open it from F10 > Mods. Esc closes it; F7 hides it with the HUD.");
+        b.Text["Import"] = Strings.T("win.btn.import");
+        b.Text["lbStatus"] = s_status ?? Strings.T("win.status.init");
+        b.Lists["lstHelp"] = WrapHelp(string.Join("\n\n",
+            Strings.T("win.help.1.hdr") + "\n" + Strings.T("win.help.1.body"),
+            Strings.T("win.help.2.hdr") + "\n" + Strings.T("win.help.2.body"),
+            Strings.T("win.help.3.hdr") + "\n" + Strings.T("win.help.3.body"),
+            Strings.T("win.help.4.hdr") + "\n" + Strings.T("win.help.4.body"),
+            Strings.T("win.help.5.hdr") + "\n" + Strings.T("win.help.5.body"),
+            Strings.T("win.help.6.hdr") + "\n" + Strings.T("win.help.6.body")));
     }
+
+    static bool IsWide(char c) => (int)c is (>= 0x1100 and <= 0x115F) or (>= 0x2E80 and <= 0xA4CF)
+        or (>= 0xAC00 and <= 0xD7A3) or (>= 0xF900 and <= 0xFAFF) or (>= 0xFE10 and <= 0xFE6F) or (>= 0xFF00 and <= 0xFF60);
+
+    static int DisplayCols(string s) { int n = 0; foreach (char c in s) n += IsWide(c) ? 2 : 1; return n; }
 
     static List<UiListItem> WrapHelp(string text)
     {
+        const int MaxCols = 64;
         var items = new List<UiListItem>();
         int idx = 0;
         foreach (string para in text.Split('\n'))
         {
             if (para.Length == 0) { items.Add(new UiListItem((idx++).ToString(), "")); continue; }
-            string line = "";
-            foreach (string word in para.Split(' '))
+            var line = new StringBuilder();
+            int cols = 0;
+            int i = 0;
+            while (i < para.Length)
             {
-                if (line.Length + word.Length + 1 > 64 && line.Length > 0)
+                if (para[i] == ' ')
                 {
-                    items.Add(new UiListItem((idx++).ToString(), line));
-                    line = word;
+                    if (cols > 0 && cols + 1 <= MaxCols) { line.Append(' '); cols++; }
+                    i++;
+                    continue;
                 }
-                else line = line.Length == 0 ? word : line + " " + word;
+                if (IsWide(para[i]))
+                {
+                    if (cols + 2 > MaxCols && cols > 0)
+                    {
+                        items.Add(new UiListItem((idx++).ToString(), line.ToString().TrimEnd()));
+                        line.Clear(); cols = 0;
+                    }
+                    line.Append(para[i++]); cols += 2;
+                    continue;
+                }
+                int start = i;
+                while (i < para.Length && para[i] != ' ' && !IsWide(para[i])) i++;
+                string word = para[start..i];
+                int wCols = DisplayCols(word);
+                if (cols > 0 && cols + wCols > MaxCols)
+                {
+                    items.Add(new UiListItem((idx++).ToString(), line.ToString().TrimEnd()));
+                    line.Clear(); cols = 0;
+                }
+                line.Append(word); cols += wCols;
             }
-            if (line.Length > 0) items.Add(new UiListItem((idx++).ToString(), line));
+            if (line.Length > 0) items.Add(new UiListItem((idx++).ToString(), line.ToString().TrimEnd()));
         }
         return items;
     }
@@ -173,22 +203,22 @@ public static class PresetsWindow
 
     static void SaveCurrent()
     {
-        if (string.IsNullOrEmpty(s_folder)) { s_status = "Mod folder not set."; return; }
-        if (RecommendedPresets.IsRecommended(s_name)) { s_status = "[PZA] names are the built-in presets: save under your own name."; return; }
+        if (string.IsNullOrEmpty(s_folder)) { s_status = Strings.T("err.nofolder"); return; }
+        if (RecommendedPresets.IsRecommended(s_name)) { s_status = Strings.T("win.status.builtin"); return; }
         if (PresetStore.Save(s_folder, s_name, PixelPass.Settings, out string err) is { } saved)
         {
             Refresh();
             s_selected = s_presets.FindIndex(p => string.Equals(p.Name, saved, StringComparison.OrdinalIgnoreCase));
             s_name = saved;
-            s_status = $"Saved preset '{saved}'.";
+            s_status = Strings.TF("win.status.saved", saved);
             Log.Line($"presets: saved '{saved}'");
         }
-        else s_status = "Save failed: " + err;
+        else s_status = Strings.TF("err.save.failed", err);
     }
 
     static void LoadSelected()
     {
-        if (s_selected < 0 || s_selected >= s_presets.Count) { s_status = "Select a preset first."; return; }
+        if (s_selected < 0 || s_selected >= s_presets.Count) { s_status = Strings.T("win.status.pick"); return; }
         string name = s_presets[s_selected].Name;
         if (RecommendedPresets.Find(name) is { } rec)
         {
@@ -196,7 +226,7 @@ public static class PresetsWindow
             MeitouLetterbox.Sync(PixelPass.Settings);
             ToonLive.Sync(PixelPass.Settings);
             PixelPass.SyncEnabled();
-            s_status = $"Loaded '{name}': {RecommendedPresets.Blurb(name)}.";
+            s_status = Strings.TF("win.status.loaded.rec", name, RecommendedPresets.Blurb(name));
             Log.Line($"presets: loaded recommended '{name}'");
             return;
         }
@@ -205,24 +235,24 @@ public static class PresetsWindow
             MeitouLetterbox.Sync(PixelPass.Settings);
             ToonLive.Sync(PixelPass.Settings);
             PixelPass.SyncEnabled();
-            s_status = $"Loaded preset '{name}'.";
+            s_status = Strings.TF("win.status.loaded", name);
             Log.Line($"presets: loaded '{name}'");
         }
-        else s_status = "Load failed: " + err;
+        else s_status = Strings.TF("err.load.failed", err);
     }
 
     static void DeleteSelected()
     {
-        if (s_selected < 0 || s_selected >= s_presets.Count) { s_status = "Select a preset first."; return; }
+        if (s_selected < 0 || s_selected >= s_presets.Count) { s_status = Strings.T("win.status.pick"); return; }
         string name = s_presets[s_selected].Name;
         if (PresetStore.Delete(s_folder, name, out string err))
         {
             s_selected = -1;
             Refresh();
-            s_status = $"Deleted preset '{name}'.";
+            s_status = Strings.TF("win.status.deleted", name);
             Log.Line($"presets: deleted '{name}'");
         }
-        else s_status = "Delete failed: " + err;
+        else s_status = Strings.TF("err.delete.failed", err);
     }
 
     static void ExportShareCode()
@@ -230,7 +260,7 @@ public static class PresetsWindow
         string name = PresetStore.SafeFileName(s_name) ?? (s_selected >= 0 && s_selected < s_presets.Count ? s_presets[s_selected].Name : "Custom");
         var data = PresetStore.Capture(name, PixelPass.Settings, nonDefaultOnly: true);
         s_share = PresetStore.EncodeShareCode(data);
-        s_status = $"Share code generated for '{data.Name}' ({s_share.Length} chars) — click the Share box and press Ctrl+C.";
+        s_status = Strings.TF("win.status.exported", data.Name, s_share.Length.ToString(CultureInfo.InvariantCulture));
         Log.Line($"presets: exported share code for '{data.Name}' ({s_share.Length} chars)");
     }
 
@@ -238,7 +268,7 @@ public static class PresetsWindow
     {
         if (PresetStore.DecodeShareCode(s_share) is not { } data)
         {
-            s_status = "Invalid share code (expected PZAFX1:...).";
+            s_status = Strings.T("win.status.badshare");
             return;
         }
         PresetStore.Apply(data, PixelPass.Settings, LooksApi.Group);
@@ -253,7 +283,7 @@ public static class PresetsWindow
             s_selected = s_presets.FindIndex(p => string.Equals(p.Name, saved, StringComparison.OrdinalIgnoreCase));
             s_name = saved;
         }
-        s_status = saved is not null ? $"Imported and saved preset '{saved}'." : $"Imported preset '{data.Name}'.";
+        s_status = saved is not null ? Strings.TF("win.status.imported.saved", saved) : Strings.TF("win.status.imported", data.Name);
         Log.Line($"presets: imported '{data.Name}' ({data.Values.Count} values)");
     }
 }

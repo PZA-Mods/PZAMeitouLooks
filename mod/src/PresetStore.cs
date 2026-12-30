@@ -28,11 +28,11 @@ public static class PresetStore
 
     static readonly JsonSerializerOptions WriteOpts = new() { WriteIndented = true };
 
-    /// <summary>Every [Setting] property on LooksSettings that belongs in a preset (all effect lists + sliders; excludes Split and OpenPresets).</summary>
+    /// <summary>Every [Setting] property on LooksSettings that belongs in a preset (all effect lists + sliders; excludes Split, OpenPresets and Language).</summary>
     public static readonly PropertyInfo[] PresetProps = typeof(LooksSettings)
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
         .Where(p => p.CanRead && p.CanWrite && p.PropertyType != typeof(Action) && p.GetCustomAttribute<SettingAttribute>() is not null
-            && p.Name is not (nameof(LooksSettings.Split) or nameof(LooksSettings.OpenPresets)))
+            && p.Name is not (nameof(LooksSettings.Split) or nameof(LooksSettings.OpenPresets) or nameof(LooksSettings.Language)))
         .ToArray();
 
     static readonly LooksSettings Defaults = new();
@@ -118,7 +118,10 @@ public static class PresetStore
             {
                 if (ReadJson(File.ReadAllText(file)) is { } data) list.Add(data);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Log.Line($"PresetStore: skipped unreadable preset '{Path.GetFileName(file)}' ({ex.GetType().Name}: {ex.Message})");
+            }
         }
         list.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
         return list;
@@ -130,7 +133,7 @@ public static class PresetStore
         error = "";
         if (PresetPath(modFolder, name) is not { } path || SafeFileName(name) is not { } clean)
         {
-            error = "Enter a valid preset name.";
+            error = Strings.T("err.preset.badname");
             return null;
         }
         try
@@ -156,13 +159,13 @@ public static class PresetStore
         error = "";
         if (PresetPath(modFolder, name) is not { } path || !File.Exists(path))
         {
-            error = "Preset file not found.";
+            error = Strings.T("err.preset.notfound");
             return false;
         }
         try
         {
             var data = ReadJson(File.ReadAllText(path, Encoding.UTF8));
-            if (data is null) { error = "Preset file is unreadable."; return false; }
+            if (data is null) { error = Strings.T("err.preset.unreadable"); return false; }
             Apply(data, s, group);
             return true;
         }
@@ -179,7 +182,7 @@ public static class PresetStore
         error = "";
         if (PresetPath(modFolder, name) is not { } path || !File.Exists(path))
         {
-            error = "Preset not found.";
+            error = Strings.T("err.preset.del.notfound");
             return false;
         }
         try

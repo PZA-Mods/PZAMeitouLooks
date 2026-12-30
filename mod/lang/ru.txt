@@ -1,0 +1,146 @@
+# PZA's Post-FX for Meitou - русский текст (ru). MACHINE-DRAFTED (machine-drafted for PZA, 2026-12-28):
+# not yet checked by a native speaker. Corrections are welcome and will be credited.
+# Format: key = text (UTF-8). Escapes: \n \\ \= \#
+
+# Debug menu commands
+dbg.quickpanel = PZA's Post-FX: Быстрая панель
+dbg.quickpanel.ok = Открыта быстрая панель PZA's Post-FX.
+dbg.presets = PZA's Post-FX: Пресеты
+dbg.presets.ok = Открыто окно пресетов PZA's Post-FX.
+
+# Quick Panel
+qp.title = PZA'S POST-FX
+qp.pill.open = Открыть быструю панель PZA's Post-FX (пресеты в 1 клик, быстрое сохранение, контуры)
+qp.pill.close = Закрыть быструю панель PZA's Post-FX
+qp.fx.on = FX: ВКЛ
+qp.fx.off = FX: ВЫКЛ
+qp.fx.tip = Общий переключатель Post-FX (настройки сохраняются)
+qp.toast.bypass.off = Post-FX отключён (обход).
+qp.toast.bypass.on = Post-FX включён.
+qp.split.on = Дел.: ВКЛ
+qp.split.off = Сравнить
+qp.split.tip = Левая половина — оригинал, правая — Post-FX
+qp.toast.split.on = Сравнение (разделение экрана) ВКЛ.
+qp.toast.split.off = Сравнение (разделение экрана) ВЫКЛ.
+qp.qsave = + Быстр. сохр.
+qp.qsave.tip = Сохранить текущие настройки Post-FX в 1 клик (автоимя Custom 1, 2, ...)
+qp.share = Обмен...
+qp.share.tip = Открыть менеджер пресетов для своих имён и кодов обмена PZAFX1
+qp.outline.hdr = КОНТУРЫ
+qp.ol.off = Выкл
+qp.ol.fine = Тонкий
+qp.ol.crisp = Чёткий
+qp.ol.ink = Тушь
+qp.ol.custom = Свой
+qp.toast.outline = Контуры: {1}
+qp.ol.thick = Толщина: {1} px
+qp.ol.str = Сила: {1}
+qp.ol.thick.tip = Толщина контура в пикселях при 1080p
+qp.ol.str.tip = Непрозрачность контура
+qp.lut.off = LUT: Выкл
+qp.lut.on = LUT: {1}
+qp.lut.tip = Нажмите, чтобы переключить 3D LUT цветокоррекции
+qp.toast.lut = Цветовой LUT: {1}
+qp.hal.off = Ореол: Выкл
+qp.hal.on = Ореол: {1}
+qp.hal.tip = Нажмите, чтобы переключить пресеты ореола 35-мм HDR-плёнки
+qp.toast.hal = Ореол: {1}
+qp.saved.hdr = ВАШИ СОХРАНЁННЫЕ ПРЕСЕТЫ ({1})
+qp.saved.empty = Нажмите «+ Быстр. сохр.» выше, чтобы сохранить текущий образ в 1 клик.
+qp.load.tip = Загрузить «{1}»
+qp.toast.loaded = Загружен «{1}».
+qp.btn.save = Сохр.
+qp.upd.tip = Перезаписать «{1}» текущими настройками
+qp.toast.updated = Обновлён «{1}».
+qp.del.tip = Удалить «{1}»
+qp.toast.deleted = Удалён «{1}».
+qp.rec.hdr = РЕКОМЕНДУЕМЫЕ ПРЕСЕТЫ [PZA]
+qp.toast.loaded.rec = Загружен {1}
+qp.toast.qsaved = Быстро сохранён «{1}».
+
+# Presets Manager window
+win.title = PZA'S POST-FX — ПРЕСЕТЫ
+win.tab.presets = ПРЕСЕТЫ
+win.tab.help = СПРАВКА
+win.lbl.name = Имя пресета (сохраняет все активные эффекты и ползунки Post-FX):
+win.btn.save = Сохранить
+win.lbl.list = Пресеты ({1}; [PZA] = встроенные) — двойной щелчок для загрузки:
+win.btn.load = Загрузить
+win.btn.share = Код обмена
+win.btn.delete = Удалить
+win.lbl.share = Код обмена (PZAFX1:...) — «Код обмена» для экспорта или вставьте и «Импорт»:
+win.btn.import = Импорт
+win.status.init = Введите имя и нажмите «Сохранить» или выберите пресет для загрузки.
+win.status.builtin = Имена [PZA] — встроенные пресеты: сохраните под своим именем.
+win.status.saved = Пресет «{1}» сохранён.
+win.status.pick = Сначала выберите пресет.
+win.status.loaded.rec = Загружен «{1}»: {2}.
+win.status.loaded = Загружен пресет «{1}».
+win.status.deleted = Пресет «{1}» удалён.
+win.status.exported = Код обмена для «{1}» создан ({2} симв.) — щёлкните поле кода и нажмите Ctrl+C.
+win.status.badshare = Неверный код обмена (ожидается PZAFX1:...).
+win.status.imported.saved = Импортирован и сохранён пресет «{1}».
+win.status.imported = Импортирован пресет «{1}».
+win.help.1.hdr = СОХРАНЕНИЕ ПРЕСЕТОВ
+win.help.1.body = Введите имя в верхнее поле и нажмите «Сохранить». Все эффекты и ползунки Post-FX (Outline, Pixel Art, Tilt-Shift, Kuwahara, N64, Toon, Noir, Halftone, Screen, Meitou Look) сохраняются в mods\\PZAPostFX\\presets\\<name>.json. Сохранение с существующим именем перезаписывает файл.
+win.help.2.hdr = ЗАГРУЗКА И УДАЛЕНИЕ
+win.help.2.body = Выберите пресет в списке и нажмите «Загрузить» (или дважды щёлкните по нему). Все ползунки в Settings > Graphics > Post-FX обновятся сразу, включая живой Toon и выделение персонажей.
+win.help.3.hdr = ОБМЕН В DISCORD И ПРЕСЕТЫ MEITOU
+win.help.3.body = Настройки Post-FX участвуют напрямую во встроенных Look Presets и кодах обмена LookBar в Meitou! Также можно нажать «Код обмена» здесь, чтобы скопировать компактный код PZAFX1:... только для Post-FX, или вставить чужой код и нажать «Импорт».
+win.help.4.hdr = РЕКОМЕНДУЕМЫЕ ПРЕСЕТЫ
+win.help.4.body = Пресеты [PZA] вверху идут вместе с модом: Anime, Hyper Realistic, Cinematic, Painted Miniature, Comic Book, Film Noir, Retro PS1, 16-Bit Miniature, Desert Cinema, Oil Painting и Neon Night. Загрузите любой, чтобы попробовать; чтобы сохранить правки, сохраните под своим именем.
+win.help.5.hdr = КОНСОЛЬНЫЕ КОМАНДЫ
+win.help.5.body = Откройте консоль разработчика и введите 'postfx' (статус), 'postfx preset <name>', 'postfx off', 'postfx on', 'postfx split' или 'postfx share'.
+win.help.6.hdr = КАК ОТКРЫТЬ ЭТО ОКНО
+win.help.6.body = Нажмите «Open» рядом с «Quick Panel & Presets» в Settings > Graphics > Post-FX или откройте через F10 > Mods. Esc закрывает окно; F7 скрывает его вместе с интерфейсом.
+
+# Errors
+err.nofolder = Папка мода не задана.
+err.save.failed = Ошибка сохранения: {1}
+err.load.failed = Ошибка загрузки: {1}
+err.delete.failed = Ошибка удаления: {1}
+err.preset.badname = Введите корректное имя пресета.
+err.preset.notfound = Файл пресета не найден.
+err.preset.unreadable = Не удалось прочитать файл пресета.
+err.preset.del.notfound = Пресет не найден.
+
+# Recommended preset blurbs
+rec.anime = сел-шейдинг, выделение персонажей, чернильные контуры, мягкие мазки
+rec.realistic = без стилизации: фотореалистичная обработка Meitou и лёгкая хроматическая аберрация
+rec.cinematic = кинополосы 2.39:1, малая глубина резкости, зерно плёнки
+rec.painted = раскрашенная настольная диорама
+rec.comic = сел-шейдинг, выделение персонажей, чернильные контуры, растровые точки
+rec.noir = чёрно-белое изображение в духе старой кинопечати
+rec.ps1 = PlayStation на ЭЛТ-экране с люминофорными триадами
+rec.16bit = крупный пустынный пиксель-арт и тилт-шифт
+rec.desert = 3D LUT Kodak Desert, ореол 35-мм плёнки, полосы 2.39:1, лёгкая аберрация
+rec.oil = анизотропные мазки по контурам, мягкая обводка, тёплая пустынная цветокоррекция
+rec.neon = ореол 35-мм CineStill 800T, LUT Cyberpunk Neon, атмосферная ночная цветокоррекция
+
+# Console commands
+con.help = Управление PZA's Post-FX на лету: статус, общий обход (on/off), сравнение пополам, загрузка пресета, код обмена или окно пресетов.
+con.off = PZA Post-FX в обходе (ВЫКЛ). Введите 'postfx on', чтобы вернуть.
+con.on = PZA Post-FX активен (ВКЛ).
+con.split = Сравнение (разделение): {1}.
+con.presets = Открыто окно пресетов PZA's Post-FX.
+con.preset.usage = Использование: postfx preset <name>  (например, 'postfx preset Anime' или имя сохранённого пресета)
+con.preset.rec = Загружен рекомендуемый пресет «{1}».
+con.preset.loaded = Загружен пресет «{1}».
+con.preset.missing = Пресет «{1}» не найден. Встроенные пресеты: {2}
+con.luts.custom = Встроенные LUT: {1} | Пользовательские (.png в luts\\): {2}
+con.luts.none = Встроенные LUT: {1} | Пользовательских .png LUT в luts\\ не найдено
+con.lut.usage = Использование: postfx lut <name|off>  (имя встроенного LUT, короткое имя или имя .png в luts\\)
+con.lut.off = Цветовой LUT ВЫКЛ.
+con.lut.set = Установлен цветовой LUT «{1}».
+con.lut.custom = Загружен пользовательский PNG LUT «{1}».
+con.lut.missing = LUT «{1}» не найден. Введите 'postfx luts' для списка доступных LUT.
+con.set.usage = Использование: postfx set <Key> <Value>
+con.set.unknown = Неизвестный параметр «{1}».
+con.set.badval = Не удалось разобрать «{1}» для {2} ({3}).
+con.set.ok = Установлено {1} = {2}.
+con.unknown = Неизвестная подкоманда «{1}». {2}
+con.status = PZA Post-FX {1} [{2}] Разделение={3} Проходы={4}: {5}
+con.state.on = ВКЛ
+con.state.off = ВЫКЛ
+con.state.bypassed = ОБХОД
+con.none = нет

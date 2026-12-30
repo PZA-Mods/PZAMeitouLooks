@@ -12,6 +12,11 @@ public static class LookValues
     public static readonly string[] Palettes = ["Desert 16", "LEAF 2-bit", "Full colour", "PS1 15-bit", "N64 16-bit", "8-bit 3-3-2",
         "Desert 8", "Desert 32", "Desert Night 16", "Game Boy"];   // 0.6.0: 6..9
     public static readonly string[] Samplings = ["Centre", "Cell average"];
+    public static readonly string[] DitherModes = ["Bayer 4x4", "Bayer 8x8", "IGN", "Blue Noise"];
+    public static readonly string[] LutTables = ["Kodak Desert", "Bleach Bypass", "Technicolor 2-Strip", "Stalker Overcast",
+        "Cyberpunk Neon", "Fuji Velvia", "Amber Night", "Thermal", "Custom (.png)"];
+    static readonly string[] LutTableIds = ["kodak-desert", "bleach-bypass", "technicolor-2", "stalker-overcast",
+        "cyberpunk-neon", "fuji-velvia", "amber-night", "thermal", Luts.CustomFileId];
     public static readonly string[] Natives = ["Off", "224 lines", "240 lines", "480 lines", "144 lines"];
     static readonly int[] NativeLines = [0, 224, 240, 480, 144];   // 144: the Game Boy's lines (0.6.0)
     public static readonly string[] Fits = ["Fill", "Full width"];
@@ -31,6 +36,8 @@ public static class LookValues
         "Sc" => nameof(LooksSettings.Screen),   // 0.6.0
         "Ht" => nameof(LooksSettings.Halftone),
         "Nr" => nameof(LooksSettings.Noir),
+        "Hl" => nameof(LooksSettings.Halation),    // 0.9.0
+        "Lt" => nameof(LooksSettings.Lut),         // 0.9.0
         "Lb" => nameof(LooksSettings.Letterbox),   // 0.6.3
         _ => null,
     };
@@ -38,7 +45,7 @@ public static class LookValues
     /// <summary>Every effect's preset list, in the Settings page's order.</summary>
     public static readonly string[] Lists = [nameof(LooksSettings.Look), nameof(LooksSettings.TiltShift), nameof(LooksSettings.Fisheye),
         nameof(LooksSettings.Outline), nameof(LooksSettings.Kuwahara), nameof(LooksSettings.N64), nameof(LooksSettings.Toon),
-        nameof(LooksSettings.Noir), nameof(LooksSettings.Halftone), nameof(LooksSettings.Screen), nameof(LooksSettings.Letterbox)];   // 0.6.0: the Combo list is not one of these
+        nameof(LooksSettings.Halation), nameof(LooksSettings.Lut), nameof(LooksSettings.Noir), nameof(LooksSettings.Halftone), nameof(LooksSettings.Screen), nameof(LooksSettings.Letterbox)];   // 0.6.0: the Combo list is not one of these
 
     [ThreadStatic] static bool t_applying;
 
@@ -121,6 +128,7 @@ public static class LookValues
                     Set(group, s, nameof(s.PxSampling), Samplings[Math.Clamp(l.Sampling, 0, 1)]);
                     Set(group, s, nameof(s.PxNative), NativeName(l.NativeLines));
                     Set(group, s, nameof(s.PxKeepBlack), l.KeepBlack);
+                    Set(group, s, nameof(s.PxDitherMode), DitherModes[Math.Clamp(l.DitherMode, 0, DitherModes.Length - 1)]);
                     Set(group, s, nameof(s.PxStrength), l.Strength);
                 });
                 break;
@@ -167,6 +175,7 @@ public static class LookValues
                 {
                     Set(group, s, nameof(s.KwRadius), k.Radius);
                     Set(group, s, nameof(s.KwSharpness), k.Sharpness);
+                    Set(group, s, nameof(s.KwAnisotropy), k.Anisotropy);
                     Set(group, s, nameof(s.KwStrength), k.Strength);
                 });
                 break;
@@ -247,7 +256,29 @@ public static class LookValues
                     Set(group, s, nameof(s.ScNoise), c.Noise);
                     Set(group, s, nameof(s.ScBleed), c.Bleed);
                     Set(group, s, nameof(s.ScSoften), c.Soften);
+                    Set(group, s, nameof(s.ScPhosphor), c.Phosphor);
                     Set(group, s, nameof(s.ScStrength), c.Strength);
+                });
+                break;
+            case nameof(LooksSettings.Halation) when Halations.Find(s.Halation) is { } hl:
+                Run(() =>
+                {
+                    Set(group, s, nameof(s.HlThreshold), hl.Threshold);
+                    Set(group, s, nameof(s.HlRadius), hl.Radius);
+                    Set(group, s, nameof(s.HlRed), hl.Red);
+                    Set(group, s, nameof(s.HlGreen), hl.Green);
+                    Set(group, s, nameof(s.HlBlue), hl.Blue);
+                    Set(group, s, nameof(s.HlStrength), hl.Strength);
+                });
+                break;
+            case nameof(LooksSettings.Lut) when Luts.Find(s.Lut) is { } lt:
+                Run(() =>
+                {
+                    int idx = Math.Max(0, Array.IndexOf(LutTableIds, lt.LutId));
+                    Set(group, s, nameof(s.LtPreset), LutTables[idx]);
+                    Set(group, s, nameof(s.LtTemp), lt.Temperature);
+                    Set(group, s, nameof(s.LtSat), lt.Saturation);
+                    Set(group, s, nameof(s.LtStrength), lt.Strength);
                 });
                 break;
             case nameof(LooksSettings.Letterbox) when Letterboxes.Find(s.Letterbox) is { } lb:
@@ -304,7 +335,8 @@ public static class LookValues
         NativeLines[Math.Max(0, Array.IndexOf(Natives, s.PxNative))],
         F(s.PxStrength, 0, 1, 1),
         s.PxLiftNight,
-        s.PxKeepBlack);
+        s.PxKeepBlack,
+        Math.Max(0, Array.IndexOf(DitherModes, s.PxDitherMode)));
 
     public static TiltLook? Tilt(LooksSettings s) => s.TiltShift == Looks.Off || !Tilts.Names.Contains(s.TiltShift) ? null : new(
         s.TiltShift,
@@ -340,7 +372,8 @@ public static class LookValues
         s.Kuwahara,
         F(s.KwRadius, 1, 8, 3),
         F(s.KwSharpness, 1, 16, 8),
-        F(s.KwStrength, 0, 1, 0.8f));
+        F(s.KwStrength, 0, 1, 0.8f),
+        F(s.KwAnisotropy, 0, 1, 0f));
 
     public static N64Look? N64(LooksSettings s) => s.N64 == Looks.Off || !N64s.Names.Contains(s.N64) ? null : new(
         s.N64,
@@ -401,7 +434,24 @@ public static class LookValues
         F(s.ScNoise, 0, 1, 0.08f),
         F(s.ScBleed, 0, 1, 0),
         F(s.ScSoften, 0, 1, 0.15f),
-        F(s.ScStrength, 0, 1, 1));
+        F(s.ScStrength, 0, 1, 1),
+        F(s.ScPhosphor, 0, 1, 0));
+
+    // 0.9.0
+    public static HalationLook? Halation(LooksSettings s) => s.Halation == Looks.Off || !Halations.Names.Contains(s.Halation) ? null : new(
+        s.Halation,
+        F(s.HlThreshold, 0.2f, 4, 1.15f),
+        F(s.HlRadius, 4, 40, 16),
+        F(s.HlRed, 0, 1, 1), F(s.HlGreen, 0, 1, 0.24f), F(s.HlBlue, 0, 1, 0.04f),
+        F(s.HlStrength, 0, 2, 0.55f));
+
+    // 0.9.0
+    public static LutLook? Lut(LooksSettings s) => s.Lut == Looks.Off || !Luts.Names.Contains(s.Lut) ? null : new(
+        s.Lut,
+        LutTableIds[Math.Clamp(Array.IndexOf(LutTables, s.LtPreset), 0, LutTableIds.Length - 1)],
+        F(s.LtTemp, -1, 1, 0),
+        F(s.LtSat, 0, 2, 1),
+        F(s.LtStrength, 0, 1, 1));
 
     // 0.6.3
     public static LetterboxLook? Letterbox(LooksSettings s) => s.Letterbox == Looks.Off || !Letterboxes.Names.Contains(s.Letterbox) ? null : new(

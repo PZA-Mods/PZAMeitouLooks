@@ -16,8 +16,9 @@ public static class NoirShader
         in vec2 vUv;
         out vec4 fragColour;
         uniform sampler2D uImage;
+        uniform sampler2D uBlueNoise;
         uniform vec2 uViewport;
-        uniform float uContrast, uCrush, uTintAmount, uKeepHue, uKeepAmount, uEdge, uStrength;
+        uniform float uContrast, uCrush, uTintAmount, uKeepHue, uKeepAmount, uEdge, uStrength, uTime;
         uniform vec3 uTint;
         uniform int uSplit;
 
@@ -57,6 +58,10 @@ public static class NoirShader
             }
             vec2 q = (vUv - 0.5) * vec2(uViewport.x / uViewport.y, 1.0);
             bw *= 1.0 - clamp(uEdge, 0.0, 1.0) * smoothstep(0.35, 1.05, length(q));
+            // 0.9.0: Spatiotemporal Void-and-Cluster Blue Noise (Wolfe et al. 2022 golden-ratio shift) at +-0.5/255 eliminates 8-bit SDR banding
+            float bn = texelFetch(uBlueNoise, ivec2(gl_FragCoord.xy) & 63, 0).r;
+            float stbn = fract(bn + fract(uTime * 37.0) * 0.61803398875);
+            bw = clamp(bw + (stbn - 0.5) / 255.0, 0.0, 1.0);
             vec3 c = mix(orig, bw, clamp(uStrength, 0.0, 1.0));
             if (uSplit != 0 && vUv.x < 0.5) c = orig;
             fragColour = vec4(c, 1.0);
@@ -132,8 +137,9 @@ public static class ScreenShader
         in vec2 vUv;
         out vec4 fragColour;
         uniform sampler2D uImage;
+        uniform sampler2D uBlueNoise;
         uniform vec2 uViewport;
-        uniform float uTime, uFringe, uWobble, uRoll, uFlicker, uTracking, uNoise, uBleed, uSoften, uStrength;
+        uniform float uTime, uFringe, uWobble, uRoll, uFlicker, uTracking, uNoise, uBleed, uSoften, uPhosphor, uStrength;
         uniform int uFlipY, uSplit;
 
         float Hash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -182,9 +188,24 @@ public static class ScreenShader
                 y.yz *= 1.0 - 0.25 * clamp(uBleed, 0.0, 1.0);   // tape colour is weaker
                 c = FromYiq(y);
             }
-            float grain = Hash(gl_FragCoord.xy + vec2(floor(t * 60.0) * 13.0, 7.0)) - 0.5;
+            float bn = texelFetch(uBlueNoise, ivec2(gl_FragCoord.xy) & 63, 0).r;
+            float grain = fract(bn + fract(floor(t * 60.0) * 0.61803398875)) - 0.5;
             c += grain * (uNoise * 0.16 + inBand * 0.35);
             c *= 1.0 + (Hash(vec2(floor(t * 30.0), 3.0)) - 0.5) * 0.08 * uFlicker;
+            // Prototype #4 (Maxime Heckel "The Art of Dithering and Retro Shading"): CRT RGB phosphor subpixel triad / slot-mask
+            float ph = clamp(uPhosphor, 0.0, 1.0);
+            if (ph > 0.001)
+            {
+                float pxX = gl_FragCoord.x;
+                float pxY = uFlipY != 0 ? uViewport.y - gl_FragCoord.y : gl_FragCoord.y;
+                // Stagger every other triad vertically like a classic shadow/slot mask
+                float rowStagger = mod(floor(pxY / 2.0), 2.0) * 1.5;
+                int sub = int(mod(floor(pxX + rowStagger), 3.0));
+                vec3 triad = sub == 0 ? vec3(1.0, 0.28, 0.28) : (sub == 1 ? vec3(0.28, 1.0, 0.28) : vec3(0.28, 0.28, 1.0));
+                float slot = mod(floor(pxY), 2.0) < 0.5 ? 1.0 : 0.84;
+                vec3 mask = mix(vec3(1.0), triad * slot * 1.85, ph);
+                c *= mask;
+            }
             c = clamp(c, 0.0, 1.0);
             c = mix(orig, c, clamp(uStrength, 0.0, 1.0));
             if (uSplit != 0 && vUv.x < 0.5) c = orig;
@@ -257,5 +278,28 @@ public static class Effects060Math
         double t = Math.Clamp(double.IsFinite(threshold) ? threshold : 0, 0, 1);
         if (t <= 0) return 0;
         return Math.Clamp(((double.IsFinite(dark) ? dark : 0) - (1 - t)) / t, 0, 1);
+    }
+
+    /// <summary>Interleaved Gradient Noise (IGN) in [0, 1) (matches GLSL NoirShader and PixelShader).</summary>
+    public static double Ign(double x, double y)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y)) return 0.5;
+        double a = (x * 0.06711056 + y * 0.00583715) % 1.0;
+        if (a < 0) a += 1.0;
+        double b = (52.9829189 * a) % 1.0;
+        return b < 0 ? b + 1.0 : b;
+    }
+
+    /// <summary>CRT RGB phosphor triad multiplier for pixel (x, y) and phosphor strength 0..1 (matches ScreenShader).</summary>
+    public static (double R, double G, double B) PhosphorMask(int x, int y, double phosphor)
+    {
+        double ph = Math.Clamp(double.IsFinite(phosphor) ? phosphor : 0, 0, 1);
+        if (ph <= 0.001) return (1, 1, 1);
+        double stagger = ((Math.Abs(y) / 2) % 2) * 1.5;
+        int sub = (int)(((Math.Floor(x + stagger) % 3) + 3) % 3);
+        (double tr, double tg, double tb) = sub == 0 ? (1.0, 0.28, 0.28) : (sub == 1 ? (0.28, 1.0, 0.28) : (0.28, 0.28, 1.0));
+        double slot = (Math.Abs(y) % 2) == 0 ? 1.0 : 0.84;
+        double gain = slot * 1.85;
+        return (1 + (tr * gain - 1) * ph, 1 + (tg * gain - 1) * ph, 1 + (tb * gain - 1) * ph);
     }
 }
